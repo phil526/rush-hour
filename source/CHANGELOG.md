@@ -1,0 +1,459 @@
+# Rush Hour: changelog
+
+Newest first. Dates are UK dates.
+
+## 0.9.0 (28 November 2026): new title screen, animated logo, arcade buttons; soak the bus queue
+
+Philip answered the three idea sheets (14:12): "i agree with your
+recommendations", which were title screen C, logo animation 1 and button
+style B. Then (14:23): "also i want to be able to run over a puddle and spalsh
+pedestians waiting at a bus stop". No credits were spent.
+
+- **New logo.** The red and yellow logo from sheets 19 to 21: slanted red
+  RUSH HOUR with a yellow edge and a navy outline, yellow speed lines, a BMX
+  wheel for the O, a white LONDON banner and a skyline behind. It is drawn in
+  code as an SVG (`src/ui/logo.ts`) so every part can move; the letter shapes
+  come from the open-source Bungee typeface (SIL Open Font License 1.1,
+  `tools/art/fonts/`), turned into outlines by `tools/art/logo_paths.py`.
+  Temporary: built from the sheets, not exported production artwork. The
+  skyline is generic shapes, not real artwork.
+- **Animated logo (storyboard 1, "skid in").** Two tyre marks are drawn
+  across the screen, RUSH skids in from the left with tyre smoke, HOUR slams
+  down with a flash and dust, the wheel spins up, the LONDON banner pops in, a
+  glint runs across the letters, and the whole thing settles into a gentle
+  bob with the wheel turning slowly. A tyre squeal, a thump and two bell
+  notes go with it. It replays each time the title screen comes back, and
+  stays still for anyone whose device asks for reduced motion.
+- **Title screen C, "rush hour chaos".** The camera now sits low in the road
+  ahead of the rider and looks back at him: he holds a skid with a foot down,
+  tyre smoke off the back wheel, and a black cab, a white van and a red bus
+  are right on his tail with their drivers leaning out shaking a fist and
+  shouting. The logo is at the top, a coin wallet top left, your best score
+  top right once there is one, and "Beat the London traffic" above the
+  buttons. The chasing traffic is only on the title screen; a run starts
+  without it.
+- **Arcade buttons (style B).** Every button is now a chunky slanted yellow
+  one with a navy outline, a shine across the top and an icon; it turns red
+  while pressed, and PLAY is the big one and pulses. PEDAL, BRAKE and HOP are
+  round yellow buttons with a picture each, and the pause button matches.
+- **Soak the bus queue.** Every so often (first after 130 m, then at least
+  150 m apart) there is a bus stop on the left-hand pavement: a shelter, three
+  or four people waiting at the kerb, and a long puddle in the gutter beside
+  them. Ride through that puddle in the left-hand lane and a sheet of water
+  flies off the wheel over the queue. They jump, turn on you and shout (NOT
+  AGAIN!, MY HAIR!, THIS IS A NEW SUIT!), time slows for half a second so you
+  can see it, the camera glances their way, and it scores 60 points a person
+  (times the multiplier) and counts towards the combo. A puddle never costs a
+  heart. Pass in another lane, or hop the whole puddle, and they stay dry.
+  The shelter is the Blender bus stop model; the stop's sign is a plain red
+  disc, not a real transport symbol.
+- **Water you can see.** Splashes now throw solid pale-blue drops as well as
+  sparkle, so they show up against a light pavement; ordinary puddles get a
+  few too.
+- **Tests.** 43 game tests (5 new: stops appear on the street with their
+  puddle and queue; soaking once, for points; the jump and the shouting; the
+  other lane or a hop leaves them dry; the title screen skid and the three
+  chasers) and 176 browser checks (25 new: the logo and its entrance, the
+  title scene, the arcade buttons, the bus stop from shelter to slow motion),
+  also on the artifact page under its content security policy. New tools:
+  `node scripts/title.mjs [width] [height]` photographs the title screen and
+  six frozen frames of the logo's entrance, and `HOLD=n` on `scripts/scene.mjs`
+  stops the picture n frames after a moment so short-lived water and pop-ups
+  can be photographed (scenes `busStop`, `soak0`, `soak`, `soak2`).
+- **Installable web version (added the same afternoon).** Philip asked
+  (15:37): "push rush hour to github". `node scripts/pages.mjs` makes a
+  GitHub Pages build with a home-screen icon (drawn in code, temporary), a
+  manifest and a service worker so the game opens full screen and works
+  offline; `node scripts/pages-check.mjs` checks it (9 checks, including a
+  restart with the network off). Not yet tried on a real iPad or phone.
+- **Honest limits.** All of it has been seen in still screenshots and as
+  numbers, not in motion at full frame rate, and not on a real device. The new
+  sounds (logo sting, the soaking) have not been heard by anyone. Whether the
+  half second of slow motion feels good or gets in the way is a guess. In the
+  screenshots the points pop-up can sit on top of the queue's speech bubbles.
+  The puddle is 9 m long, so hopping it clean needs a hop from its near edge
+  at about 30 mph or more.
+
+## 0.8.0 (28 November 2026): a button to pedal faster; title screen ideas
+
+Philip asked (14:01): "i also want a button to peddle faster", and just before
+it (13:59): "i want a better title screen an animated logo and different
+buttons create some ideas in chatgpt for me". No credits were spent.
+
+- **Pedal faster.** A new held control: the round PEDAL button on touch
+  screens (above BRAKE, bottom left) and F on a keyboard (it can be changed in
+  Settings like the others). While it is held the bike rides 30% faster than
+  the street's own pace and picks up speed more than twice as quickly; the
+  rider gets out of the saddle, the cranks spin faster and the bike rocks from
+  side to side under him. Distance is worth half as many points again while
+  pedalling hard. Letting go eases the speed back (7 m/s2, not the brakes).
+  The brake wins if both are held, and it adds nothing on top of a Rush, which
+  is faster still. There is no stamina limit yet: the cost is that everything
+  arrives sooner. Top speed with the pedals at the end of the speed curve is
+  44 m/s.
+- **Ideas from ChatGPT (not built yet).** Three new sheets in `art/sheets/`,
+  made in Philip's chat: 19 title screens (four designs, A to D), 20 animated
+  logo storyboards (three, numbered 1 to 3) and 21 button styles (four sets,
+  A to D, each with PLAY, HOW TO PLAY, SETTINGS, RIDE AGAIN, PEDAL, BRAKE, HOP
+  and pause). All three use a new red and yellow logo with a BMX wheel for the
+  O and a LONDON banner. Claude's suggestion was title C, logo 1, buttons B;
+  the choice is Philip's and nothing in the game's menus has changed yet.
+- **Key strip.** The reminder strip of keys on desktop now wraps on a narrow
+  window instead of running off the side (it gained a seventh entry).
+- **Tests.** 38 game tests (3 new: the sprint and easing back, the extra
+  points and the brake winning, nothing on top of a Rush) and 151 browser
+  checks (9 new: F on the keyboard, the PEDAL button by touch), also on the
+  artifact page under its content security policy.
+- **Honest limits.** Seen in one still screenshot and as numbers only. Whether
+  30% is the right amount, whether it should cost stamina, and whether PEDAL
+  sits well under the left thumb on a real phone are untested.
+
+## 0.7.0 (28 November 2026): smaller, angrier people; skids and flips
+
+Philip asked: "i want the npcs to be a bit smaller, i want them to shout
+angrily at the player, and i also want some more animations for the player
+like skidding, doing a flip or a trick when jumping of a ramp, and skidding
+when landing or losing every life". No credits were spent.
+
+- **Smaller people.** Every pedestrian is a fifth smaller: they now stand
+  1.8 to 2.5 m (they were 2.3 to 3.1 m; the rider is 1.64 m). The drivers
+  leaning out of the windows are about a sixth smaller too.
+- **Angry people.** Once someone on a crossing starts shouting they turn to
+  face the bike and keep turning as it goes by, lean at it, throw both arms
+  up (the free fist shakes, the other waves the briefcase, bags or ladle),
+  stamp and jump up and down, with a throbbing red temper mark by the head.
+  The bubbles are bigger, shake harder and say angrier things (OI! YOU!, ARE
+  YOU BLIND?!, MANIAC!, GET OFF THE ROAD!, YOU LITTLE...!, I'LL HAVE YOU!, and
+  comic swearing symbols). They start half a second earlier (2.4 s away), and
+  each voice now barks three times, overlapping the others. Holding the brake
+  through a crossing still keeps them quiet and earns Gave way.
+- **Brake skid.** Holding the brake locks the back wheel: the bike swings
+  sideways about its front wheel, tips into the slide, and the rider puts his
+  inside foot down. Each skid goes the opposite way to the last.
+- **Landing skid.** After every landing the back end steps out and wags back
+  into line, further after a ramp than after a hop.
+- **Ramp tricks.** Riding off a ramp now starts a trick by itself, a
+  different one each time: a backflip (300), a superman with both legs thrown
+  out wide behind (200), then a front flip (350). They take about 0.75 s, a
+  ramp gives about a second of air, and ducking to drop fast hurries the trick
+  round, so they always land. There is still time for one trick of your own
+  after it.
+- **Last life.** The final knock is no longer a topple: the bike goes down
+  broadside and slides to a stop on its side, throwing sparks.
+- **Smoke, marks and sound.** Any skid puffs smoke off the back tyre, lays a
+  dark line on the road and squeals (a new looping sound whose pitch follows
+  the speed). A flip has a rising swish.
+- **Tests.** 35 game tests (5 new: each ramp trick lands, a ducked flip still
+  lands, the brake skid and its foot, the landing skid, the last-life slide)
+  and 142 browser checks (23 new), also on the artifact page under its
+  content security policy.
+- **Honest limits.** All of it is posed by code, not animated by hand, and
+  has only been seen in still screenshots at ten frames a second: how the
+  skids and flips feel in motion needs Philip's eyes. Nobody has heard the
+  squeal or the new shouting. The tyre marks are mostly hidden behind the
+  bike from the chase camera. The rider keeps hold of the bars and stays on
+  the bike in the last-life slide; he does not tumble off.
+
+## 0.6.0 (28 November 2026): ChatGPT art sheets, Blender models
+
+Philip asked: "create all the assets in chat gpt and use blender to render 3D
+assets and put them in the game including all the people cars and trees".
+No Higgsfield credits were spent.
+
+- **Art sheets from ChatGPT.** Thirteen sheets were made in Philip's chat
+  "Endless Runner Games" and saved in `art/sheets/`: bus (04), taxi (05), van
+  and hatchback (06), obstacles (07), BMX and power-ups (02), shopfronts (10),
+  street furniture and trees (11), bridge, arches and lock (12), pedestrians
+  (13), skyline (17), angry drivers and shout bubbles (18), road surfaces (09)
+  and logo with app icon (15). They are screenshots of the pictures as shown
+  in his browser (about 1374 x 687), not the full-size files.
+- **Modelled in Blender, by script.** Sixteen GLB files built with Blender
+  5.3 running as a Python module (`tools/blender/make_*.py`, `.blend` files
+  in `assets/blender/`, renders in `art/renders/`): the double-decker, black
+  taxi, delivery van and hatchback; eight pedestrians (commuter, shopper,
+  tourist, jogger, granny, builder, student, chef); three trees and eleven
+  pieces of street furniture (lamp, phone box, pillar box, bollard, bin,
+  bench, bus stop, bike rack, traffic light, belisha pole, planter); twelve
+  obstacles (cone, barrier, branch, crates, drain, manhole, pothole,
+  scaffold, skip, roadworks, market stall, ramp); the coin and four power-up
+  tokens; and the BMX in four moving parts.
+- **In the game.** All of them replace the code-made versions. The game bakes
+  each model's flat colours into one mesh (`AssetManager.baked`), so draw
+  calls did not rise. Pedestrians still walk, leap and shake a fist, drivers
+  still lean out of the new windows, wheels, cranks and bars still turn, cars
+  and vans still come in three colours. A traffic light is a new street
+  piece. Coins now spin all the way round and carry a bicycle, as on the
+  sheet; power-ups are solid tokens: orange rocket (Rush), blue magnet,
+  green helmet (Shield), purple x2.
+- **Fallback.** Settings > 3D models > Off (or `?nomodels`) brings back every
+  code-made version, mid-run if need be, and so does any file that fails to
+  load.
+- **Not used yet.** The shopfront, bridge, skyline, road, drivers and logo
+  sheets are saved but not in the game: buildings, bridge, sky, road, the
+  drivers themselves, shout bubbles and logo are still code-made.
+- **Removed.** The 0.1.0 blockout traffic cone (GLB, `.blend` and script); the
+  cone now comes from the obstacle kit.
+- **Size.** The single-file build grew from 6.6 MB to 10.4 MB.
+- **Tests.** 30 game tests and 119 browser checks (13 new, for the models:
+  every object the game asks for exists, models are on the road, switching
+  them off and on mid-run), also on the artifact page under its content
+  security policy.
+- **Honest limits.** The models are scripted, chunky approximations of the
+  sheets, not hand-sculpted copies, and Philip has not approved any of them.
+  They have no textures, so faces and lettering are modelled shapes. A frame
+  now has 140,000 to 190,000 triangles (30,000 to 80,000 before), over the
+  150,000 target in busy scenes, and **the frame rate has not been measured
+  on any real device**. Several obstacles stand taller than their collision
+  boxes. Sheet 02's tokens differ from the old icons (Shield is now a green
+  helmet, Magnet is blue); the HUD icons were not changed to match.
+
+## 0.5.0 (28 November 2026): music
+
+Philip asked for Higgsfield to generate the background music. **17.44 credits
+were spent** on one track (ElevenLabs Music v2.5 through Higgsfield).
+
+- **The track.** `assets/audio/ldn_music_camden_theme.mp3`: two minutes,
+  instrumental, bright UK garage and ska arcade style. The prompt is in
+  ASSET_MANIFEST.md. Measured, not listened to: exactly 140 beats a minute, at
+  full level from the first beat to the last, no fade, a cymbal crash every
+  eight bars.
+- **Looping.** It repeats after 64 bars (109.7 seconds), counted from the
+  first beat, which the game finds in the decoded sound because browsers
+  disagree about the silence at the start of an MP3. The join was checked by
+  cutting it out and measuring it: no jump in the waveform, and what follows
+  the join matches what follows the start.
+- **In the game.** Quiet on the menus (after the first touch, as browsers
+  require), full level in a run, 6% faster during a Rush. Pausing stops it
+  with everything else.
+- **Settings.** Music is now On, Quiet or Off.
+- **Fallback.** The old synthesised beat plays only until the track has
+  decoded, or if it cannot be.
+- **Size.** The single-file build grew from 4.1 MB to 6.6 MB.
+- **Tests.** 30 game tests and 106 browser checks (10 new, for the music),
+  also on the artifact page under its content security policy.
+- **Honest limits.** Nobody has heard it in the game. Its level against the
+  sound effects is a guess. One track serves the menu, the run and the Rush.
+
+## 0.4.0 (28 November 2026): a real 3D rider, generated from the character sheet
+
+Philip approved spending Higgsfield credits to turn the ChatGPT character
+sheet into a 3D model ("Yes, generate him from the sheet"). **35 credits were
+spent** (one generation; 1,756 left). How it was done, and how to redo it, is
+in `tools/rider3d/README.md`.
+
+- **The model.** The four turnaround figures were cut from the design board
+  and given to Higgsfield's Meshy "Multi-Image to 3D" (textured, rigged,
+  A-pose). It returned a 20,768 triangle character with a 24 bone skeleton and
+  one 2048 texture. Hoodie, hood, cargo trousers with pockets and rolled
+  cuffs, trainers, wristbands, backpack, cap and proportions all follow the
+  sheet.
+- **Repainted, free.** Each figure on the sheet is only about 80 pixels wide,
+  so three small things came out wrong and were painted again on the texture
+  (`tools/rider3d/paint.py`): the face (it was frowning with small red eyes;
+  now big dark eyes, thick arched brows and a closed lopsided smile), the cap
+  (the front was orange with a smudge; now red with an oval badge) and the
+  backpack (the flag was red and green blocks; now navy with the Union flag).
+- **Riding.** `src/render/RiderModel.ts` poses the skeleton every frame with
+  two-bone IK: feet on the pedals, hands draped over the grips, spine leaning
+  forward, head level. Ducking, standing for jumps, tailwhips, steering, the
+  crash and the start-screen look at the camera all work as before, because
+  the model is driven by the same numbers as the old rider.
+- **Start screen.** The camera sits closer so that he fills more of it.
+- **HUD.** The portrait in the corner is now his face.
+- **Settings.** "Blender models" is now "3D models"; Off brings back the
+  code-made rider, which is also the fallback if the model fails to load.
+- **Size.** The single-file build grew from 0.8 MB to 4.1 MB (the model is
+  1.5 MB and its texture 0.9 MB before encoding).
+- **Tools.** `scripts/modelview.mjs` photographs any GLB from several sides;
+  `scripts/menushot.mjs` photographs the start screen; `scripts/rider.mjs`
+  gained `MODELS=0` and `POSE=crouch|stand|tuck|crash`.
+- **Tests.** 30 game tests (5 new, for the posing maths) and 96 browser checks
+  (the model loads with its texture, hands and feet are on their targets, the
+  head turns, and Settings can switch back to the old rider, which still
+  blinks).
+
+Still true, and said plainly: the bike, street, vehicles and pedestrians are
+temporary code-made art. The rider is a generated model, not a Blender one.
+His hair is spikier at the front than the sheet's curls, he has one
+expression, he does not blink, and his fingers do not close round the grips.
+Nothing has been run on a real phone or tablet, where a 20,000 triangle
+skinned model is the thing to watch. No sound has been heard.
+
+## 0.3.1 (28 November 2026): the rider, redone from the character sheet
+
+Philip was not happy with the 0.3.0 rider: "the hair is not done properly and
+the face doesn't look right. Refer back to the ChatGPT images and be more
+detailed." The head was rebuilt from scratch against the character sheet
+(`art/reference/ldnrush_concept_04_design_board.jpg`).
+
+- **What 0.3.0 had wrong.** The cap was on backwards; on the sheet it faces
+  forwards with the peak tipped up. The hair was a row of beads; on the sheet
+  it is loose black curls. The face was a pile of separate balls with a wide
+  open grin; on the sheet it is round and smooth with a closed, lopsided smile.
+- **Face.** One smooth skin surface shaped with cheeks, chin, brow and eye
+  sockets, with painted light and a little blush. Big dark eyes with brown
+  irises, two glints and a fine lash line; thick, softly arched eyebrows; a
+  small button nose; a closed lopsided smile; ears.
+- **Hair.** About a hundred tapered, hooked curls in three shades of black
+  and dark brown: a fringe spilling out under the peak and swept to one side,
+  curls in front of the ears, and four rows round the sides and back down to
+  the nape.
+- **Cap.** Faces forwards, pushed back and slightly askew: tall crown with six
+  seams, eyelets and a button, a rounded peak that is dark underneath, an oval
+  badge on the front, and the opening with its strap and buckle at the back,
+  which is what the chase camera sees.
+- **Clothes.** A bigger soft grey hood round the neck, longer drawstrings with
+  toggles, white cuffs, black wristbands, a longer white T-shirt hem and
+  rolled trouser cuffs, all as on the sheet.
+- Lighter, warmer skin tone to match the art. Head a little larger again.
+- The rider and bike are now about 27,000 triangles (15,000 in 0.3.0).
+- Tested: 25 simulation tests and 91 browser checks pass. Looked at from five
+  sides beside the sheet (`node scripts/rider.mjs`).
+- Still a temporary model made in code. He has one expression.
+
+## 0.3.0 (28 November 2026): a face, and people on the crossings
+
+Philip's second round of feedback: the rider had no face on the start screen
+and should be more artistic with distinct features; and there should be
+pedestrians walking onto the zebra crossings who get out of the way and shout
+at the rider in a speech bubble.
+
+**The rider**
+- A proper face: large eyes with lids, brown irises and a glint, thick
+  eyebrows (one cocked), a nose, a wide grin with teeth, ears, cheeks and a
+  chin. He blinks.
+- Short twists all round under the cap and a fringe across the forehead; the
+  red cap has a button and a curved brim over the neck.
+- Soft shapes in place of boxes: rounded hoodie with a ribbed hem, front
+  pocket, drawstrings and a grey hood collar; tapered arms and legs with
+  rounded joints, cargo pockets and gathered cuffs; shaped red and white
+  trainers; fists with knuckles on the grips; a rucksack with rounded ends,
+  zip, side pockets, buckles and a grab handle.
+- On the start screen the camera is closer and he turns his head to look at
+  it. The head is a little larger than life so the face reads on a phone.
+- Still a temporary model made in code; the Blender character replaces it.
+
+**Pedestrians**
+- Two to four people wait at every zebra crossing and step out as the bike
+  approaches. The first one off each pavement walks into the rider's lane and
+  stops there.
+- At the last moment everyone in the road leaps to a spot between the lanes
+  (or back to the kerb), arms in the air, then turns on the rider, shakes a
+  fist and shouts in a comic bubble: "OI!", "WATCH IT!", "MIND OUT!",
+  "IT'S A ZEBRA!", "SLOW DOWN!", "USE YOUR BELL!", "HOOLIGAN!",
+  "WELL I NEVER!", "CHEEKY!", "MY SHOPPING!". Nobody in a group shares a line.
+- Eight characters: commuter, shopper, tourist, jogger, granny, builder,
+  student and chef, each carrying something.
+- They can never be hit and never cost a heart. They also keep out from under
+  oncoming traffic.
+- Hold the brake through a busy crossing and nobody shouts; the rider gets a
+  "Gave way" bonus (40 points times the multiplier, and it builds the combo).
+- A burst of shouting voices (synthesised, unheard like every other sound).
+
+**Tested**
+- 25 simulation tests (4 new) and 91 browser checks (10 new), all passing.
+  The scripted rider still completes 6 km on eight streets without a knock.
+
+**Known limitations**
+- Still not played on a real device.
+- A rider who changes lane in the last quarter of a second can pass through
+  the edge of someone who has just jumped to a lane line. Nothing happens; it
+  is a visual overlap only (seen once in about ninety crossings).
+- Pedestrians are larger than life (1.25 to 1.55 times) so they read at speed.
+- People only appear at zebra crossings, about one every 450 m.
+
+## 0.2.0 (28 November 2026): Rush Hour
+
+Philip's first feedback: more of a rush, more speed, power-ups, and angry car
+drivers waving their fists. And a new name.
+
+**Name**
+- The game is now **Rush Hour** (was LDN Rush): page title, logo, menus,
+  documents and art prompts. The folder name, the save key and the `LDN_`
+  asset prefix are unchanged, so existing saves carry over.
+
+**Speed**
+- Faster from the first second: 14 m/s (31 mph) rising towards 34 m/s (76 mph),
+  was 12.5 to 30. Rows of obstacles are spaced by time, so there is the same
+  time to react.
+- Speedometer in mph next to the distance. Top speed on the game-over screen.
+- Speed lines that thicken with pace, a wider view (up to 14 degrees), a camera
+  that drops towards the road and trembles at speed, darkened screen edges.
+- A whoosh when a vehicle or anything solid passes close by.
+- A driving beat (kick, snare, hat, bass, a lead line at speed) whose tempo
+  follows the bike. Settings has a separate Music switch.
+- Settings > Speed effects turns off the speed lines, camera tremble and
+  flickering screen edges for a calmer picture.
+
+**Power-ups**
+- Rush: 4.5 s at 1.42 times the speed, smashing through obstacles and traffic
+  for points. Magnet: pulls in coins for 10 s. Shield: takes one knock.
+  x2: double score for 12 s.
+- Pickups float in a beam of light in a safe lane every 240 to 400 m; the first
+  of each run is always a Rush. Timer chips in the HUD. How to play explains them.
+
+**Angry drivers**
+- Oncoming drivers lean out of the window, shake a fist and shout in a comic
+  bubble, with two blasts of the horn. Most stopped cars, taxis, vans and buses
+  at the kerb do the same as you squeeze past.
+- Oncoming traffic now starts at 260 m (was 330 m).
+
+**Tested**
+- 21 simulation tests (7 new: each power-up, pickup placement, the drivers) and
+  81 browser checks (20 new), all passing. The scripted rider still completes
+  6 km on eight streets without a knock at the new speeds.
+
+**Known limitations**
+- Still not played on a real device. None of the sounds, and none of the beat,
+  has been heard by anyone: volumes and the tune are guesses.
+- Drivers, power-up icons and shout bubbles are temporary art made in code.
+- The driver animation is a simple code-driven shake, not a rigged character.
+
+## 0.1.0 (28 November 2026): first playable prototype
+
+First build. Phase 1 of the roadmap, with some of Phase 2 brought forward so
+the architecture would not need reworking.
+
+**Game**
+- Three-lane BMX riding with automatic forward movement that speeds up from
+  12.5 to 30 m/s over the first 1,500 m.
+- Bunny hop, duck, fast drop, brake, ramp launches.
+- Three air tricks (barspin, tailwhip, 360 spin), combo and a multiplier up
+  to x5. Clean hops and close calls with traffic score too.
+- 18 obstacle kinds in four difficulty tiers, generated in rows that always
+  leave a safe route.
+- Oncoming buses, taxis, vans and cars in the right-hand lane, with a warning
+  and a horn.
+- Coins along the safe lines; three hearts; game over and instant restart.
+- Scores, distance, coins and settings saved on the device.
+
+**Street**
+- Procedural Camden test street in 40 m pieces with gentle bends, five street
+  styles, a railway bridge and a zebra crossing with flashing Belisha beacons.
+- Wet road with sky reflections, puddles, autumn trees and drifting leaves,
+  London skyline in the distance.
+
+**Controls and interface**
+- Swipes, on-screen BRAKE and HOP/TRICK buttons, and keyboard.
+- Every key can be changed. Swipe length can be changed.
+- HUD laid out after the concept board. Main menu, how to play, settings,
+  pause, game over. First-run hints for the three basic moves.
+- Portrait first; landscape, tablet and desktop layouts.
+
+**Technology**
+- Three.js, TypeScript, Vite; single self-contained HTML file.
+- Simulation separated from rendering and tested headless.
+- Asset manager that loads Blender GLB files and falls back to code
+  placeholders. First Blender asset: traffic cone, built by script.
+- Automatic render-resolution scaling; three graphics levels.
+
+**Tested**
+- 14 simulation tests, 61 browser checks (desktop and emulated phone), and the
+  published page under its content security policy.
+
+**Known limitations**
+- Not yet played on a real phone, tablet or desktop GPU. Frame rates unknown.
+- Sounds are synthesised placeholders and have not been listened to.
+- All art except the cone is temporary and built in code.
+- No pedestrians, junctions, same-direction traffic, power-ups or unlock
+  screens.

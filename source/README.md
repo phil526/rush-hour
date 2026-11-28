@@ -1,0 +1,137 @@
+# Rush Hour
+
+> **Name.** The game is called **Rush Hour** (renamed from the working title LDN Rush on 28 November 2026). The project folder (`ldn-rush`), the save key (`ldnrush.save.v1`) and the `LDN_` asset prefix keep the old code name so nothing already saved or exported breaks.
+
+A mobile-first 3D endless cycling game set in London. You ride a BMX down a
+three-lane Camden street, dodging roadworks, hopping drains and barriers,
+ducking scaffolding, launching off ramps, landing tricks, grabbing power-ups
+and squeezing past rush-hour traffic whose drivers lean out of their windows
+to shake a fist at you. At zebra crossings people step into the road, leap
+out of your way and tell you what they think.
+
+**Status: playable prototype, version 0.9.0 (28 November 2026).** New in 0.9.0: a new title screen (the rider skidding through rush hour with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider is a 3D model generated from the ChatGPT character sheet (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
+Still temporary and made in code: the road, buildings, bridge, sky and skyline, the drivers in the windows, shout bubbles, the logo (drawn in code from the ChatGPT sheets, lettering from the open-source Bungee typeface), the buttons and HUD, and every sound effect. None of the Blender models has been approved yet, and nothing has been played on a real device.
+
+Built with Three.js, TypeScript and Vite. Runs in a browser on phones, tablets
+and desktops.
+
+## Play it
+
+- Playable link (Claude artifact): https://claude.ai/artifact/JzXtGSkcsXtuN8B3dmoaoW
+- Installable link (GitHub Pages, once the repository `phil526/rush-hour` has
+  Pages switched on): https://phil526.github.io/rush-hour/ . On an iPad or
+  iPhone open it in Safari, then Share, Add to Home Screen; on Android use
+  Chrome's menu, Add to Home screen. It then opens full screen from its own
+  icon and works with no connection.
+- Single file: `dist/index.html` after a build. It is self-contained, so it can
+  be opened directly or hosted anywhere.
+- The Pages version is `node scripts/pages.mjs` after a build: it writes
+  `out/pages/` (the same game plus a manifest, icons and a service worker for
+  offline play). `node scripts/pages-check.mjs` tests it. In the repository the
+  built files sit at the top and this project is in `source/`.
+
+## Run it locally
+
+You need Node.js 20 or newer.
+
+```bash
+npm install        # once
+npm run dev        # development server with live reload, prints a local address
+```
+
+Open the address it prints (normally http://localhost:5173). To try it on a
+phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network"
+address it prints on the phone.
+
+```bash
+npm run build      # type-check, then build dist/index.html (one self-contained file)
+npm run preview    # serve the built file at http://localhost:4173
+npm test           # 38 headless tests (no browser needed)
+npm run e2e        # 151 browser checks against dist/ (needs Playwright + Chromium)
+```
+
+## Controls
+
+| Action | Touch | Keyboard (default) |
+| --- | --- | --- |
+| Change lane | Swipe left or right | A / D or Left / Right |
+| Bunny hop | Swipe up, or the HOP button | W, Up or Space |
+| Trick (in the air) | Swipe up again, tap, or the TRICK button | W / Up / Space again, or E |
+| Flip (off a ramp) | Automatic | Automatic |
+| Duck (drop fast in the air) | Swipe down | S or Down |
+| Pedal faster (more speed, extra points) | Hold the PEDAL button | Hold F |
+| Brake (a skid, foot down) | Hold the BRAKE button | Hold Shift |
+| Pause | Pause button | Esc |
+
+Every keyboard control can be changed in Settings. Swipe length can be set to
+Short, Normal or Long. Sound, music (On, Quiet or Off) and the speed effects
+have separate switches.
+
+Power-ups are collected by riding through them: **Rush** (a burst of speed
+that smashes through anything), **Magnet** (pulls in coins), **Shield** (takes
+one knock) and **x2** (double score).
+
+People on zebra crossings always jump clear, so they never cost a heart.
+Holding the brake through a busy crossing earns a **Gave way** bonus.
+
+## URL switches (testing)
+
+Add these after the address, for example `?seed=22&bot&autostart`.
+
+| Switch | Effect |
+| --- | --- |
+| `?test` | Exposes the game as `window.__ldn`, shows the frame-rate readout, turns off automatic resolution changes |
+| `?autostart` | Starts a run immediately |
+| `?seed=123` | Always generates the same street |
+| `?bot` | The scripted rider plays (soak tests, screenshots) |
+| `?quality=low\|medium\|high` | Forces a graphics level |
+| `?nomodels` | Uses the code-made versions even where a 3D model exists |
+| `?fps` | Shows frame rate, draw calls and triangle count |
+
+## Project layout
+
+```
+src/core      config, events, save system, performance manager, game state manager (main loop)
+src/input     input manager (keyboard, swipes, on-screen buttons, rebinding)
+src/world     the simulation: road, obstacles, traffic, player, bike, coins, scoring, collisions
+src/render    Three.js views: street, rider, obstacles, camera, effects, asset manager
+src/audio     audio manager (temporary synthesised sounds; plays the recorded music track)
+src/ui        HUD, menus, settings, game over
+tests         headless simulation tests
+scripts       browser tests, screenshots (shot.mjs, scene.mjs), artifact packaging, bot debugging
+tools/blender Blender Python scripts that build every model (run with the bpy module)
+tools/art     joins browser screenshots of a ChatGPT sheet into one picture
+tools/rider3d how the generated rider was made and repainted
+assets        .blend sources, exported .glb models, music
+art/reference approved concept artwork
+art/sheets    art sheets made in ChatGPT on 28 November 2026 (what the models follow)
+art/renders   Blender renders of every model
+docs          the original brief and the art requests for the next milestone
+```
+
+## Documentation
+
+| File | What it covers |
+| --- | --- |
+| `GAME_DESIGN.md` | Rules, controls, scoring, difficulty, what is and is not in the prototype |
+| `ART_DIRECTION.md` | The look taken from the concept art, palette, what is temporary |
+| `TECHNICAL_ARCHITECTURE.md` | Systems, data flow, coordinate conventions, performance |
+| `ASSET_MANIFEST.md` | Every asset: size, pivot, materials, budgets, collision, status |
+| `BLENDER_PIPELINE.md` | How to build, export and plug in a Blender asset |
+| `ROADMAP.md` | The five phases and where each item stands |
+| `TASKS.md` | The working task list |
+| `CHANGELOG.md` | What changed in each version |
+| `HANDOFF.md` | Start here when picking the project up in a new session |
+| `docs/ART_REQUESTS_PHASE2.md` | Prioritised art and Blender asset list with ready-to-use ChatGPT prompts (also a Claude Doc: https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi) |
+| `docs/MASTER_PROMPT.md` | The original brief, word for word |
+
+## What was tested, and what was not
+
+Tested (28 November 2026): the simulation tests, and the browser checks in
+headless Chromium at desktop (1280x720, keyboard and mouse) and phone
+(390x844, emulated touch) sizes, including the artifact page under the strict
+content security policy it is published with.
+
+Not tested: any real phone, tablet or desktop GPU; real frame rates; Safari
+and Firefox; the sounds and the music (the test machine has no audio
+output, so nothing has been heard, only measured). See `HANDOFF.md` for the full list of known limitations.

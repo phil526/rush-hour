@@ -1,0 +1,523 @@
+// UI manager: HUD, menus, settings, pause and game-over screens, on-screen
+// touch buttons and first-run control hints. Plain DOM over the 3D canvas.
+// It never changes game state itself; it calls back into the game state manager.
+
+import './ui.css';
+import { VERSION } from '../core/config';
+import { POWERUPS, POWERUP_IDS, type PowerUpId } from '../world/PowerUpManager';
+import { powerUpIconUrl } from '../render/extras';
+import type { RunResult, SaveSystem, QualitySetting } from '../core/SaveSystem';
+import type { GameState } from '../core/types';
+import { ACTIONS, DEFAULT_BINDINGS, keyLabel, type Action, type InputManager } from '../input/InputManager';
+import { logoSvg } from './logo';
+import { ICON } from './icons';
+import portraitUrl from '../../assets/ui/ldn_ui_portrait_rider.jpg?url';
+import type { World } from '../world/World';
+
+export interface UICallbacks {
+  play(): void;
+  resume(): void;
+  restart(): void;
+  toMenu(): void;
+  pause(): void;
+  applySettings(): void;
+  resetProgress(): void;
+  click(): void;
+  /** The logo's entrance has started (it has a sound). */
+  logoIn(): void;
+}
+
+type Panel = 'none' | 'settings' | 'how';
+
+const HEART = '<svg viewBox="0 0 26 24"><path d="M13 22.3 3.2 12.6C.6 10 .6 5.8 3.2 3.3c2.5-2.5 6.6-2.5 9.1 0l.7.7.7-.7c2.5-2.5 6.6-2.5 9.1 0 2.6 2.5 2.6 6.7 0 9.3L13 22.3z" fill="#e4002b" stroke="#fff" stroke-width="2"/></svg>';
+const fmt = (n: number) => Math.floor(n).toLocaleString('en-GB');
+
+export class UIManager {
+  private root: HTMLElement;
+  private hud!: HTMLElement; private menu!: HTMLElement; private pauseEl!: HTMLElement; private over!: HTMLElement;
+  private settingsEl!: HTMLElement; private howEl!: HTMLElement; private boot!: HTMLElement;
+  private hearts: HTMLElement[] = [];
+  private comboSegs: HTMLElement[] = [];
+  private coinPill!: HTMLElement; private coinText!: HTMLElement; private mult!: HTMLElement;
+  private scoreEl!: HTMLElement; private distEl!: HTMLElement; private popups!: HTMLElement;
+  private warn!: HTMLElement; private hurtEl!: HTMLElement; private touch!: HTMLElement; private keys!: HTMLElement;
+  private actBtn!: HTMLElement; private hintEls: Record<string, HTMLElement> = {};
+  private fpsEl!: HTMLElement; private bestEl!: HTMLElement; private walletEl!: HTMLElement; private logoEl!: Element;
+  private mphEl!: HTMLElement; private speedFx!: HTMLElement; private rushFx!: HTMLElement;
+  private chips = {} as Record<PowerUpId, { el: HTMLElement; bar: HTMLElement; on: boolean; frac: number }>;
+  private state: GameState = 'boot';
+  private panel: Panel = 'none';
+  private panelFrom: GameState = 'menu';
+  private last = { hearts: -1, coins: -1, score: -1, dist: -1, mult: -1, segs: -1, air: false, warn: false, hint: '', mph: -1, vig: -1, rush: false, fast: false };
+  private hintStage = 0;
+  private hintUntil = 0;
+  private hintDone: Record<string, boolean> = {};
+  private hintsActive = false;
+  private resetArmed = false;
+  showFps = false;
+
+  constructor(parent: HTMLElement, private save: SaveSystem, private input: InputManager, private cb: UICallbacks) {
+    this.root = document.createElement('div');
+    this.root.className = 'ui';
+    parent.appendChild(this.root);
+    this.build();
+    this.show('boot');
+  }
+
+  private el(html: string): HTMLElement {
+    const t = document.createElement('template');
+    t.innerHTML = html.trim();
+    return t.content.firstElementChild as HTMLElement;
+  }
+
+  /** Buttons fire on click; `data-a` names the action. */
+  private wire(scope: HTMLElement, actions: Record<string, () => void>): void {
+    scope.addEventListener('click', e => {
+      const b = (e.target as HTMLElement).closest('[data-a]') as HTMLElement | null;
+      if (!b || !scope.contains(b)) return;
+      const fn = actions[b.dataset.a!];
+      if (fn) { this.cb.click(); fn(); }
+    });
+  }
+
+  private build(): void {
+    // ---- HUD
+    this.hud = this.el(`
+      <div class="hud hidden">
+        <div class="speedfx"></div>
+        <div class="rushfx"></div>
+        <div class="hud-tl">
+          <div class="portrait" title="The rider"></div>
+          <div class="vitals">
+            <div class="hearts">${HEART}${HEART}${HEART}</div>
+            <div class="combo-bar" title="Combo">${'<i></i>'.repeat(8)}</div>
+          </div>
+        </div>
+        <div class="hud-score"><div class="score">0</div><div class="sub"><span class="dist">0 m</span><span class="mph">0 mph</span></div></div>
+        <div class="pups">${POWERUP_IDS.map(id => `<div class="pup ${id}" data-p="${id}"><img alt="" src="${powerUpIconUrl(id, POWERUPS[id].colour)}"><span>${POWERUPS[id].short}</span><i><b></b></i></div>`).join('')}</div>
+        <div class="hud-tr">
+          <div class="row"><div class="pill"><span class="coin"></span><span class="n">0</span></div><button class="pause-btn" data-a="pause" aria-label="Pause"></button></div>
+          <div class="mult x1">x1</div>
+        </div>
+        <div class="popups"></div>
+        <div class="warn hidden"><b>!</b>ONCOMING<br>RIGHT LANE</div>
+        <div class="hints">
+          <div class="hint lr" data-h="lr"><span class="arrow">↔</span><span class="t"></span></div>
+          <div class="hint up" data-h="up"><span class="arrow">↑</span><span class="t"></span></div>
+          <div class="hint down" data-h="down"><span class="arrow">↓</span><span class="t"></span></div>
+        </div>
+        <div class="touch hidden">
+          <div class="tcol">
+            <button class="tbtn pedal" aria-label="Pedal faster (hold)">${ICON.pedal}<span>PEDAL</span></button>
+            <button class="tbtn brake" aria-label="Brake (hold)">${ICON.brake}<span>BRAKE</span></button>
+          </div>
+          <button class="tbtn act" aria-label="Hop or trick">${ICON.hop}<span class="l">HOP</span></button>
+        </div>
+        <div class="keys hidden"></div>
+        <div class="hurt"></div>
+      </div>`);
+    this.root.appendChild(this.hud);
+    (this.hud.querySelector('.portrait') as HTMLElement).style.backgroundImage = `url(${portraitUrl})`;
+    this.hearts = [...this.hud.querySelectorAll('.hearts svg')] as unknown as HTMLElement[];
+    this.comboSegs = [...this.hud.querySelectorAll('.combo-bar i')] as HTMLElement[];
+    this.coinPill = this.hud.querySelector('.pill')!; this.coinText = this.hud.querySelector('.pill .n')!;
+    this.mult = this.hud.querySelector('.mult')!;
+    this.scoreEl = this.hud.querySelector('.score')!; this.distEl = this.hud.querySelector('.dist')!;
+    this.popups = this.hud.querySelector('.popups')!; this.warn = this.hud.querySelector('.warn')!;
+    this.hurtEl = this.hud.querySelector('.hurt')!; this.touch = this.hud.querySelector('.touch')!;
+    this.keys = this.hud.querySelector('.keys')!;
+    this.mphEl = this.hud.querySelector('.mph')!; this.speedFx = this.hud.querySelector('.speedfx')!; this.rushFx = this.hud.querySelector('.rushfx')!;
+    for (const id of POWERUP_IDS) {
+      const el = this.hud.querySelector(`.pup[data-p="${id}"]`) as HTMLElement;
+      this.chips[id] = { el, bar: el.querySelector('b') as HTMLElement, on: false, frac: -1 };
+    }
+    this.hud.querySelectorAll('.hint').forEach(h => { this.hintEls[(h as HTMLElement).dataset.h!] = h as HTMLElement; });
+    this.wire(this.hud, { pause: () => this.cb.pause() });
+
+    // touch buttons: brake is held, the action button hops on the ground and tricks in the air
+    const brake = this.hud.querySelector('.tbtn.brake') as HTMLElement;
+    const setBrake = (down: boolean) => { this.input.setBrake(down); brake.classList.toggle('down', down); };
+    brake.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); brake.setPointerCapture(e.pointerId); setBrake(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) brake.addEventListener(ev, () => setBrake(false));
+    const pedal = this.hud.querySelector('.tbtn.pedal') as HTMLElement;
+    const setPedal = (down: boolean) => { this.input.setPedal(down); pedal.classList.toggle('down', down); };
+    pedal.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pedal.setPointerCapture(e.pointerId); setPedal(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pedal.addEventListener(ev, () => setPedal(false));
+    this.actBtn = this.hud.querySelector('.tbtn.act') as HTMLElement;
+    this.actBtn.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      this.input.press('jump');
+      this.actBtn.classList.add('down'); setTimeout(() => this.actBtn.classList.remove('down'), 110);
+    });
+
+    // ---- main menu
+    this.menu = this.el(`
+      <div class="screen menu hidden">
+        <div class="menu-top">
+          <div class="pill wallet"><span class="coin"></span><span class="n">0</span></div>
+          <div class="pill best"></div>
+        </div>
+        <div class="logo">${logoSvg()}</div>
+        <div class="menu-foot">
+          <div class="tip">Beat the London traffic</div>
+          <button class="btn primary" data-a="play">${ICON.play}<span>PLAY</span></button>
+          <div class="btn-row"><button class="btn" data-a="how">${ICON.book}<span>How to play</span></button><button class="btn" data-a="settings">${ICON.gear}<span>Settings</span></button></div>
+          <div class="note">Prototype ${VERSION} · Camden test street<br>Temporary placeholder art and sound</div>
+        </div>
+      </div>`);
+    this.root.appendChild(this.menu);
+    this.bestEl = this.menu.querySelector('.best')!;
+    this.walletEl = this.menu.querySelector('.wallet .n')!;
+    this.logoEl = this.menu.querySelector('.logo-svg')!;
+    this.wire(this.menu, { play: () => this.cb.play(), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
+
+    // ---- pause
+    this.pauseEl = this.el(`
+      <div class="screen dim hidden">
+        <div class="panel">
+          <h2>Paused</h2>
+          <button class="btn primary" data-a="resume">${ICON.play}<span>RESUME</span></button>
+          <button class="btn" data-a="restart">${ICON.again}<span>Restart run</span></button>
+          <div class="btn-row"><button class="btn" data-a="how">${ICON.book}<span>How to play</span></button><button class="btn" data-a="settings">${ICON.gear}<span>Settings</span></button></div>
+          <button class="btn" data-a="menu">${ICON.home}<span>Main menu</span></button>
+        </div>
+      </div>`);
+    this.root.appendChild(this.pauseEl);
+    this.wire(this.pauseEl, { resume: () => this.cb.resume(), restart: () => this.cb.restart(), menu: () => this.cb.toMenu(), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
+
+    // ---- game over
+    this.over = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
+    this.root.appendChild(this.over);
+    this.wire(this.over, { restart: () => this.cb.restart(), menu: () => this.cb.toMenu() });
+
+    // ---- settings and how to play (shared by menu and pause)
+    this.settingsEl = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
+    this.root.appendChild(this.settingsEl);
+    this.settingsEl.addEventListener('click', e => this.settingsClick(e));
+    this.howEl = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
+    this.root.appendChild(this.howEl);
+    this.wire(this.howEl, { back: () => this.closePanel() });
+
+    this.fpsEl = this.el('<div class="fps hidden"></div>');
+    this.root.appendChild(this.fpsEl);
+    this.boot = this.el('<div class="boot">LOADING…</div>');
+    this.root.appendChild(this.boot);
+  }
+
+  get panelOpen(): boolean { return this.panel !== 'none'; }
+  private get touchMode(): boolean { return this.input.touchSeen || matchMedia('(pointer: coarse)').matches; }
+
+  // ---------------------------------------------------------------- screens
+  show(state: GameState): void {
+    this.state = state;
+    this.panel = 'none';
+    this.resetArmed = false;
+    this.input.captureKey = null;
+    this.hud.classList.toggle('hidden', state === 'boot' || state === 'menu');
+    this.menu.classList.toggle('hidden', state !== 'menu');
+    this.pauseEl.classList.toggle('hidden', state !== 'paused');
+    this.over.classList.toggle('hidden', state !== 'gameover');
+    this.settingsEl.classList.add('hidden');
+    this.howEl.classList.add('hidden');
+    if (state !== 'boot') this.boot.classList.add('gone');
+    if (state === 'menu') { this.refreshBest(); this.playLogo(); }
+    if (state === 'playing') this.refreshControls();
+    if (state !== 'playing') { this.warn.classList.add('hidden'); this.last.warn = false; this.setHint(''); this.rushFx.classList.remove('on'); this.last.rush = false; }
+  }
+
+  private refreshBest(): void {
+    const b = this.save.data.best;
+    this.bestEl.innerHTML = `${ICON.cup}<span>Best</span><b>${fmt(b.score)}</b>`;
+    this.bestEl.classList.toggle('hidden', b.score <= 0);
+    this.bestEl.title = b.score > 0 ? `Best distance ${fmt(b.distance)} m` : '';
+    this.walletEl.textContent = fmt(this.save.data.wallet);
+  }
+
+  /** Run the logo's entrance: it skids in, HOUR slams down, the wheel spins (storyboard 1 on art sheet 20). */
+  playLogo(): void {
+    this.logoEl.classList.remove('play');
+    void (this.logoEl as HTMLElement).getBoundingClientRect();   // restart the animations
+    this.logoEl.classList.add('play');
+    this.cb.logoIn();
+  }
+
+  /** Touch buttons on touch devices, a key reminder strip otherwise. */
+  private refreshControls(): void {
+    const touch = this.touchMode;
+    this.touch.classList.toggle('hidden', !touch);
+    this.keys.classList.toggle('hidden', touch);
+    if (!touch) {
+      const k = (a: Action) => keyLabel(this.input.bindings[a][0] ?? '').replace(/^(Left|Right) /, '');
+      this.keys.innerHTML = [
+        ['left', 'Left'], ['right', 'Right'], ['jump', 'Hop'], ['crouch', 'Duck'], ['pedal', 'Pedal'], ['brake', 'Brake'], ['pause', 'Pause'],
+      ].map(([a, label]) => `<span><kbd>${k(a as Action)}</kbd>${label}</span>`).join('');
+    }
+  }
+
+  private openPanel(p: Panel): void {
+    this.panelFrom = this.state;
+    this.panel = p;
+    this.menu.classList.add('hidden'); this.pauseEl.classList.add('hidden');
+    if (p === 'settings') { this.renderSettings(); this.settingsEl.classList.remove('hidden'); }
+    if (p === 'how') { this.renderHow(); this.howEl.classList.remove('hidden'); }
+  }
+
+  closePanel(): void {
+    if (this.panel === 'none') return;
+    this.save.save();
+    this.show(this.panelFrom);
+  }
+
+  private renderHow(): void {
+    const k = (a: Action) => this.input.bindings[a].map(keyLabel).join(' or ') || '—';
+    this.howEl.firstElementChild!.innerHTML = `
+      <h2>How to play</h2>
+      <p>Ride as far as you can. Dodge what you cannot hop, hop what you cannot dodge, and collect coins. Three knocks ends the run.</p>
+      <h3>Touch</h3>
+      <div class="how">
+        <b>Swipe ← →</b><span>Change lane</span>
+        <b>Swipe ↑</b><span>Bunny hop. Swipe up again in the air for a trick</span>
+        <b>Swipe ↓</b><span>Duck under scaffolding. In the air: drop fast</span>
+        <b>HOP button</b><span>Same as swipe up. Turns into TRICK in the air</span>
+        <b>PEDAL button</b><span>Hold to pedal faster: more speed, and half as many points again for the distance</span>
+        <b>BRAKE button</b><span>Hold to slow down</span>
+      </div>
+      <h3>Keyboard</h3>
+      <div class="how">
+        <b>${k('left')}</b><span>Move left</span>
+        <b>${k('right')}</b><span>Move right</span>
+        <b>${k('jump')}</b><span>Bunny hop, trick in the air</span>
+        <b>${k('crouch')}</b><span>Duck</span>
+        <b>${k('pedal')}</b><span>Pedal faster (hold): out of the saddle</span>
+        <b>${k('brake')}</b><span>Brake (hold): a skid, foot down</span>
+        <b>${k('trick')}</b><span>Trick (in the air)</span>
+        <b>${k('pause')}</b><span>Pause</span>
+      </div>
+      <h3>Scoring</h3>
+      <p>Tricks, clean hops and close calls with oncoming traffic build your combo. The combo raises the score multiplier up to x5. A knock, or leaving it too long, drops it. Every ramp throws you into a backflip, a superman or a front flip by itself, and leaves time for one more trick of your own.</p>
+      <p>Oncoming buses, taxis and cars use the right-hand lane. A red warning shows when one is close. Nobody in this traffic is pleased to see you.</p>
+      <p>A long puddle by the left-hand kerb means a bus stop. Ride through it and everyone waiting gets soaked: 60 points each, and they will tell you about it.</p>
+      <p>People step out at zebra crossings. They will leap out of your way and tell you what they think of you. Hold the brake through a crossing and you get a Gave way bonus instead of an earful.</p>
+      <h3>Power-ups</h3>
+      <div class="how pu">
+        ${POWERUP_IDS.map(id => `<b><img alt="" src="${powerUpIconUrl(id, POWERUPS[id].colour)}">${POWERUPS[id].short}</b><span>${({ rush: 'A burst of speed. Smash through anything in your way for points', magnet: 'Pulls in coins from every lane', shield: 'Takes one knock for you', double: 'Everything scores double' } as Record<PowerUpId, string>)[id]}</span>`).join('')}
+      </div>
+      <button class="btn" data-a="back">${ICON.back}<span>Back</span></button>`;
+  }
+
+  // ---------------------------------------------------------------- settings
+  private renderSettings(): void {
+    const s = this.save.data.settings;
+    const seg = (name: string, options: [string, string][], current: string) =>
+      `<div class="seg">${options.map(([v, label]) => `<button data-set="${name}" data-v="${v}" class="${v === current ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+    const swipe = s.swipe < 0.9 ? '0.7' : s.swipe > 1.1 ? '1.4' : '1';
+    this.settingsEl.firstElementChild!.innerHTML = `
+      <h2>Settings</h2>
+      <div class="opt"><span>Sound</span>${seg('sound', [['1', 'On'], ['0', 'Off']], s.sound ? '1' : '0')}</div>
+      <div class="opt"><span>Music</span>${seg('music', [['1', 'On'], ['q', 'Quiet'], ['0', 'Off']], !s.music ? '0' : s.musicQuiet ? 'q' : '1')}</div>
+      <div class="opt"><span>Speed effects</span>${seg('speedfx', [['1', 'On'], ['0', 'Off']], s.speedFx ? '1' : '0')}</div>
+      <div class="opt"><span>Graphics</span>${seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']], s.quality)}</div>
+      <div class="opt"><span>Swipe length</span>${seg('swipe', [['1.4', 'Short'], ['1', 'Normal'], ['0.7', 'Long']], swipe)}</div>
+      <div class="opt"><span>3D models</span>${seg('models', [['1', 'On'], ['0', 'Off']], s.models ? '1' : '0')}</div>
+      <h3>Keyboard controls</h3>
+      <div class="binds">${ACTIONS.map(a => `<div class="bind"><span>${a.label}</span><button data-bind="${a.id}">${this.input.bindings[a.id].map(keyLabel).join(' / ') || '—'}</button></div>`).join('')}</div>
+      <p>Choose a control, then press the key you want. Esc cancels.</p>
+      <button class="btn small" data-a="defaults">Reset controls to default</button>
+      <button class="btn small danger" data-a="reset">${this.resetArmed ? 'Tap again to erase scores and coins' : 'Reset progress'}</button>
+      ${this.save.available ? '' : '<p>Saving is not available in this browser window, so scores will not be kept after you close it.</p>'}
+      <button class="btn" data-a="back">${ICON.back}<span>Back</span></button>`;
+  }
+
+  private settingsClick(e: Event): void {
+    const t = e.target as HTMLElement;
+    const s = this.save.data.settings;
+    const set = t.closest('[data-set]') as HTMLElement | null;
+    const bind = t.closest('[data-bind]') as HTMLElement | null;
+    const act = t.closest('[data-a]') as HTMLElement | null;
+    if (!set && !bind && !act) return;
+    this.cb.click();
+    if (set) {
+      const v = set.dataset.v!;
+      switch (set.dataset.set) {
+        case 'sound': s.sound = v === '1'; break;
+        case 'music': s.music = v !== '0'; s.musicQuiet = v === 'q'; break;
+        case 'speedfx': s.speedFx = v === '1'; break;
+        case 'quality': s.quality = v as QualitySetting; break;
+        case 'swipe': s.swipe = parseFloat(v); break;
+        case 'models': s.models = v === '1'; break;
+      }
+      this.resetArmed = false;
+      this.save.save(); this.cb.applySettings(); this.renderSettings();
+    } else if (bind) {
+      const action = bind.dataset.bind as Action;
+      this.resetArmed = false;
+      this.renderSettings();
+      const btn = this.settingsEl.querySelector(`[data-bind="${action}"]`) as HTMLElement;
+      btn.classList.add('wait'); btn.textContent = 'Press a key…';
+      this.input.captureKey = code => {
+        if (code !== 'Escape') {
+          // one key, one job: take it away from any other control
+          for (const a of ACTIONS) s.bindings[a.id] = s.bindings[a.id].filter(c => c !== code);
+          s.bindings[action] = [code];
+          if (s.bindings.pause.length === 0) s.bindings.pause = ['Escape'];
+          this.save.save(); this.cb.applySettings();
+        }
+        this.renderSettings();
+      };
+    } else if (act) {
+      switch (act.dataset.a) {
+        case 'back': this.closePanel(); break;
+        case 'defaults':
+          s.bindings = structuredClone(DEFAULT_BINDINGS);
+          this.save.save(); this.cb.applySettings(); this.renderSettings();
+          break;
+        case 'reset':
+          if (!this.resetArmed) { this.resetArmed = true; }
+          else { this.resetArmed = false; this.cb.resetProgress(); }
+          this.renderSettings();
+          break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- game over
+  gameOver(r: RunResult, records: { newBestScore: boolean; newBestDistance: boolean }): void {
+    const b = this.save.data.best;
+    const badge = records.newBestScore ? '<div class="badge">New best score</div>' : records.newBestDistance ? '<div class="badge">New best distance</div>' : '';
+    this.over.firstElementChild!.innerHTML = `
+      <h2>Wiped out!</h2>
+      ${badge}
+      <div><div class="stat-big">${fmt(r.score)}</div><div class="stat-label">Score</div></div>
+      <div class="stats">
+        <div>${fmt(r.distance)} m<small>Distance</small></div>
+        <div>${fmt(r.coins)}<small>Coins</small></div>
+        <div>${fmt(r.tricks)}<small>Tricks</small></div>
+        <div>x${r.multiplier}<small>Best multiplier</small></div>
+        <div>${Math.round((r.topSpeed ?? 0) * 2.237)} mph<small>Top speed</small></div>
+        <div>${fmt(r.smashes ?? 0)}<small>Smashes</small></div>
+      </div>
+      <p style="text-align:center">Best score ${fmt(b.score)} · Best distance ${fmt(b.distance)} m</p>
+      <button class="btn primary" data-a="restart">${ICON.again}<span>RIDE AGAIN</span></button>
+      <button class="btn" data-a="menu">${ICON.home}<span>Main menu</span></button>`;
+    // a short lock so a swipe that was already under way cannot press a button
+    this.over.classList.add('locked');
+    setTimeout(() => this.over.classList.remove('locked'), 450);
+  }
+
+  // ---------------------------------------------------------------- HUD
+  /** Called when a run starts: reset the HUD and decide whether to show hints. */
+  startRun(): void {
+    this.last = { hearts: -1, coins: -1, score: -1, dist: -1, mult: -1, segs: -1, air: false, warn: false, hint: '', mph: -1, vig: -1, rush: false, fast: false };
+    this.popups.innerHTML = '';
+    this.hintsActive = this.save.data.settings.hintsShown < 3;
+    this.hintStage = 0;
+    this.hintUntil = 0; this.hintDone = {};
+    if (this.hintsActive) { this.save.data.settings.hintsShown++; this.save.save(); }
+  }
+
+  private setHint(id: string): void {
+    if (this.last.hint === id) return;
+    this.last.hint = id;
+    for (const key in this.hintEls) this.hintEls[key].classList.toggle('on', key === id);
+    if (!id) return;
+    const touch = this.touchMode;
+    const k = (a: Action) => this.input.bindings[a].slice(0, 2).map(keyLabel).join(' or ');
+    const text: Record<string, string> = touch
+      ? { lr: 'Swipe left or right <br>to change lane', up: 'Swipe up to hop', down: 'Swipe down to duck' }
+      : { lr: `${k('left')} and ${k('right')} <br>change lane`, up: `${k('jump')} to hop`, down: `${k('crouch')} to duck` };
+    this.hintEls[id].querySelector('.t')!.innerHTML = text[id];
+  }
+
+  /** Each move is taught until it has been tried once (or a few seconds pass). */
+  noteAction(kind: 'lane' | 'jump' | 'crouch'): void {
+    if (this.hintsActive) this.hintDone[kind] = true;
+  }
+
+  update(world: World): void {
+    const p = world.player, sc = world.score, L = this.last;
+    if (p.hearts !== L.hearts) {
+      for (let i = 0; i < this.hearts.length; i++) {
+        const lost = i >= p.hearts;
+        if (lost && L.hearts > i) { this.hearts[i].classList.remove('pop'); void this.hearts[i].getBoundingClientRect(); this.hearts[i].classList.add('pop'); }
+        this.hearts[i].classList.toggle('lost', lost);
+      }
+      L.hearts = p.hearts;
+    }
+    if (sc.coins !== L.coins) {
+      this.coinText.textContent = fmt(sc.coins);
+      if (L.coins >= 0) { this.coinPill.classList.remove('bump'); void this.coinPill.offsetWidth; this.coinPill.classList.add('bump'); }
+      L.coins = sc.coins;
+    }
+    const score = Math.floor(sc.score);
+    if (score !== L.score) { this.scoreEl.textContent = fmt(score); L.score = score; }
+    const dist = Math.floor(sc.distance);
+    if (dist !== L.dist) { this.distEl.textContent = fmt(dist) + ' m'; L.dist = dist; }
+    if (sc.multiplier !== L.mult) {
+      this.mult.textContent = 'x' + sc.multiplier;
+      this.mult.classList.toggle('x1', sc.multiplier <= 1);
+      if (sc.multiplier > L.mult && L.mult > 0) { this.mult.classList.remove('pulse'); void this.mult.offsetWidth; this.mult.classList.add('pulse'); }
+      L.mult = sc.multiplier;
+    }
+    const segs = Math.ceil(sc.comboFraction * this.comboSegs.length);
+    if (segs !== L.segs) { for (let i = 0; i < this.comboSegs.length; i++) this.comboSegs[i].classList.toggle('on', i < segs); L.segs = segs; }
+
+    const air = !p.grounded && p.alive;
+    if (air !== L.air) {
+      this.actBtn.classList.toggle('air', air);
+      this.actBtn.querySelector('.l')!.textContent = air ? 'TRICK' : 'HOP';
+      L.air = air;
+    }
+
+    // ---- pace: speedometer, a tightening vignette, and the rush glow
+    const mph = Math.round(p.speed * 2.237);
+    if (mph !== L.mph) { this.mphEl.textContent = mph + ' mph'; L.mph = mph; }
+    const fast = mph >= 60;
+    if (fast !== L.fast) { this.mphEl.classList.toggle('fast', fast); L.fast = fast; }
+    const vig = Math.round(Math.min(1, Math.max(0, (p.speed - 16) / 20)) * 20) / 20;
+    if (vig !== L.vig) { this.speedFx.style.opacity = String(vig); L.vig = vig; }
+    const pu = world.powerups;
+    const rush = pu.has('rush') && p.alive;
+    if (rush !== L.rush) { this.rushFx.classList.toggle('on', rush); L.rush = rush; }
+    for (const id of POWERUP_IDS) {
+      const chip = this.chips[id];
+      const on = pu.has(id) && p.alive;
+      if (on !== chip.on) { chip.el.classList.toggle('on', on); chip.on = on; }
+      if (on) {
+        const frac = Math.round(pu.fraction(id) * 50) / 50;
+        if (frac !== chip.frac) { chip.bar.style.transform = `scaleX(${frac})`; chip.el.classList.toggle('low', pu.time[id] < 2.5); chip.frac = frac; }
+      }
+    }
+
+    const warn = p.alive && world.traffic.timeToNearest(p.s, p.speed) < 2.4;
+    if (warn !== L.warn) { this.warn.classList.toggle('hidden', !warn); L.warn = warn; }
+
+    if (this.hintsActive) {
+      const order = [['lane', 'lr'], ['jump', 'up'], ['crouch', 'down']] as const;
+      while (this.hintStage < 3 && this.hintDone[order[this.hintStage][0]]) { this.hintStage++; this.hintUntil = 0; }
+      if (this.hintStage < 3 && this.hintUntil === 0) this.hintUntil = world.time + (this.hintStage === 0 ? 8 : 6);
+      if (this.hintStage < 3 && world.time > this.hintUntil) { this.hintStage++; this.hintUntil = 0; }
+      const show = p.alive && this.hintStage < 3 && world.time > 0.8;
+      this.setHint(show ? order[this.hintStage][1] : '');
+      if (this.hintStage >= 3) this.hintsActive = false;
+    } else if (L.hint) this.setHint('');
+  }
+
+  popup(text: string, tone: 'good' | 'bad' | 'info'): void {
+    while (this.popups.childElementCount >= 3) this.popups.firstElementChild!.remove();
+    const d = document.createElement('div');
+    d.className = 'popup ' + tone;
+    d.textContent = text;
+    d.addEventListener('animationend', () => d.remove());
+    this.popups.appendChild(d);
+  }
+
+  /** Off = no flickering lines or pulsing at the screen edges (the mph, glow and power-ups stay). */
+  setSpeedFx(on: boolean): void { this.hud.classList.toggle('calm', !on); }
+
+  hurt(): void { this.hurtEl.classList.remove('on'); void this.hurtEl.offsetWidth; this.hurtEl.classList.add('on'); }
+
+  setFps(text: string): void {
+    this.fpsEl.classList.toggle('hidden', !this.showFps);
+    if (this.showFps) this.fpsEl.textContent = text;
+  }
+}
