@@ -209,7 +209,9 @@ the air). Since 0.9.0 every button is in the arcade style Philip chose (sheet
 21, set B): chunky, slanted, yellow with a navy outline, red while pressed.
 The title screen (0.9.0, sheet 19 design C; since 0.9.1 he pedals in a
 straight line, not a skid) shows the rider riding towards
-the camera with a cab, a van and a bus on his tail, and (since 0.10.0) his
+the camera with a cab, a van and a bus on his tail (since 0.11.0 the taxi
+driver, the van driver's mate and the bus driver lean out as character
+models, shaking their fists), and (since 0.10.0) his
 little sister standing on the back pegs, holding on behind his shoulders,
 peeking past him and waving now and then (she is on the home screen only and
 plays no part in a run), under the animated logo

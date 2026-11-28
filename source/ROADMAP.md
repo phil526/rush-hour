@@ -1,6 +1,6 @@
 # Rush Hour: roadmap
 
-Status as of version 0.10.0 (28 November 2026). The game was renamed Rush Hour
+Status as of version 0.11.0 (28 November 2026). The game was renamed Rush Hour
 in version 0.2.0.
 Done = built and covered by a test. Part = built in a simple form. Not started
 = nothing in the game.
@@ -29,7 +29,7 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Procedural road segments | Done (40 m pieces, five street styles) |
 | Road bends | Done (gentle bends). Sharp corners not started |
 | Junctions (T-junctions, crossroads) | Not started |
-| Oncoming traffic | Part: bus, taxi, van and car in the right-hand lane, with warnings. Drivers lean out and shake a fist (0.2.0) |
+| Oncoming traffic | Part: bus, taxi, van and car in the right-hand lane, with warnings. Drivers lean out and shake a fist (0.2.0); since 0.11.0 they are character models (taxi, van and bus drivers; cars borrow them) |
 | Traffic going the same way, turning, stopping, changing lane | Not started |
 | Other cyclists | Not started |
 | Zebra crossings | Done: drawn, with flashing beacons, kept clear of obstacles, with people crossing (0.3.0) |
@@ -72,6 +72,21 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Performance testing | Not started on real devices |
 | Bug fixing | Ongoing |
 | Deployment | Claude artifact published. GitHub Pages link waits for a repository |
+
+## Done in 0.11.0: "Driver characters; a polished coin"
+
+Philip asked for character models for the angry people hanging out of the
+taxi, the van and the bus, and for the coins to be made in Blender with a
+polished look. The three drivers are generated models in the rider's style
+(111 Higgsfield credits, as approved), posed by code at their windows; the
+coin is a new Blender model drawn with a polished-gold finish rendered in
+Blender. Character files are stored smaller, so the page still fits the
+Claude link.
+
+## Done in 0.10.0: "A little sister on the back"
+
+The rider's little sister rides on the back pegs on the home screen (a
+generated model, 38.75 credits).
 
 ## Done in 0.9.0: "Title screen, animated logo, arcade buttons; soak the bus queue"
 

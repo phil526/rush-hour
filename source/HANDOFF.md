@@ -6,8 +6,38 @@ Read this first when picking the project up in a new session.
 
 ## Where things stand (28 November 2026)
 
-Version 0.10.0 is built, tested in emulation and published (Claude link and
-GitHub Pages). It adds the passenger Philip asked for at 16:06 on 28
+Version 0.11.0 is built, tested in emulation and published (Claude link and
+GitHub Pages). It answers two requests from Philip on 28 November: (17:08)
+"We need character models for the angry passengers hanging outside the car.
+So the guys outside the van or the taxi both need, and also the bus driver,
+all need character models." (his card pick, 17:10: "The three you named,
+like the rider") and (17:29) "Make the collectible coins in Blender as well.
+I want it to have that nice polished look."
+
+- The drivers are `assets/models/ldn_character_driver_{taxi,van,bus}.glb` +
+  `.jpg` (optional files, found with `import.meta.glob`; `assets.driver()`).
+  `makeDriver()` / `poseCharacter()` in `src/render/extras.ts` pose them at
+  the window; tune with the `DRIVER` constants. Cars borrow one of the
+  three. The code-made driver (`addCodeDriver`) is the fallback.
+- Home screen: `TrafficManager.addChasers()` now spreads the pack (`wide`)
+  and brings the bus to 17.5 m, and the van's shouter leans from the
+  passenger window (`mate` in `EntityViews`), all so the three can be seen.
+  Where the rider sits was not touched: Philip said no to moving him.
+- Cost: 111 Higgsfield credits (2 + 35 each), exactly what he approved. How
+  they were made, including the lesson about open hands, is in
+  `tools/rider3d/README.md`, section "The drivers". Sheets 24 to 26. Ask
+  Philip before any further spend (a driver for cars would be 37 credits).
+- The coin: `tools/blender/make_pickups.py` (`coin()`) and the new
+  `tools/blender/make_matcap.py`; in the game `EntityViews.polishCoins()`
+  and `COIN_TINTS`. See "The polished coin" in BLENDER_PIPELINE.md. A first
+  version had a star on it; it now has the bicycle from sheet 07.
+- `tools/rider3d/pack_glb.py` halves a character GLB. Run it on every new
+  character: the page is 13.99 MB and the Claude link's limit is 16 MB.
+- Pictures: `node scripts/drivers.mjs`, `node scripts/scene.mjs coins`,
+  `node scripts/title.mjs`.
+- Philip has not yet said what he thinks of the drivers or the coin.
+
+0.10.0 added the passenger Philip asked for at 16:06 on 28
 November ("there's a character sitting on the back of the bike as well...
 can we make a model for that?": he had seen the taxi driver leaning out
 behind the rider). His choices on three decision cards: "Passenger, detailed
@@ -118,7 +148,7 @@ Nothing has been confirmed on a real device yet.
 - Art requests for Philip (Claude Doc, 19 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
   (same content as `docs/ART_REQUESTS_PHASE2.md`; keep the two in step)
 - Source: `/mnt/project-files/ldn-rush/` (this folder)
-- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.10.0.html`
+- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.11.0.html`
   (earlier builds are kept beside it)
 - GitHub: Philip asked (28 November, 15:37) to push the game to GitHub. The
   repository is `phil526/rush-hour` (he created it at 15:53; pull request 1 with

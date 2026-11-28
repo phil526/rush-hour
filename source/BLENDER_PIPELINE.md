@@ -44,7 +44,8 @@ Then one script per family:
 | `make_pedestrians.py` | the eight people, five parts each | 13 |
 | `make_street.py` | `ldn_kit_street`: three trees and eleven props | 11 |
 | `make_obstacles.py` | `ldn_kit_obstacles`: twelve obstacles | 07 |
-| `make_pickups.py` | `ldn_kit_pickups`: coin and four tokens | 02 |
+| `make_pickups.py` | `ldn_kit_pickups`: coin and four tokens | 02, coin 07 |
+| `make_matcap.py` | the coin's polished gold look: `assets/textures/ldn_matcap_gold.jpg`, and the picture `art/renders/coin.png` (0.11.0) | none |
 | `make_bmx.py` | the BMX in four parts | 02 |
 
 ```bash
@@ -114,6 +115,30 @@ compared.
 
 Then update the row in `ASSET_MANIFEST.md` and add a line to `CHANGELOG.md`.
 
+### The polished coin (0.11.0)
+
+The other models are flat colours lit by the game's sun. The coin is the one
+exception, because Philip asked for "that nice polished look" and real
+reflections on two hundred coins are too much for a phone:
+
+- `make_pickups.py` builds the coin so that light has something to slide
+  over: a rounded rim (smooth), a slightly domed field, and the bicycle from
+  sheet 07 as ridges with a sharp crest (flat facets).
+- `make_matcap.py` sets up a small studio in Blender (a soft box above, a
+  strip light each side, a warm glow from below, an amber backdrop), renders
+  a polished gold ball in it with Cycles at 256 pixels, and saves the ball as
+  `assets/textures/ldn_matcap_gold.jpg`. `--matcap-only` skips the second
+  render, `art/renders/coin.png`, which is the coin itself in that studio.
+- The game draws the coin with a matcap material: each point of the coin
+  takes the colour of the point on the ball that faces the camera the same
+  way. As the coin spins the highlights travel across it. The three coin
+  materials become light tints of that picture (`COIN_TINTS` in
+  `EntityViews.ts`), and `EntityViews.polishCoins()` switches the finish on
+  when the picture has loaded.
+- To change the look, change the lights or the gold in `make_matcap.py`, run
+  it, and `npm run build`. `node scripts/scene.mjs coins` photographs a line
+  of coins in the street.
+
 ## 5. Check
 
 - Look at the render in `art/renders/` beside the sheet.
@@ -131,7 +156,7 @@ standard operators, so they should behave the same.
 
 ## Rigged character (Phase 3)
 
-Since 0.10.0 his little sister (the home screen passenger) is a generated model made the same way. Since 0.4.0 the rider is a generated model (Higgsfield, from the character
+Since 0.11.0 the taxi, van and bus drivers are generated models too (posed at their windows by `poseCharacter` in `src/render/extras.ts`). Since 0.10.0 his little sister (the home screen passenger) is a generated model made the same way. Since 0.4.0 the rider is a generated model (Higgsfield, from the character
 sheet; `tools/rider3d/README.md`), posed by code in `src/render/RiderModel.ts`.
 A Blender-made rider can replace it with no code changes if it is one skinned
 mesh, stands facing +Z with its feet on the ground, and names its bones in the

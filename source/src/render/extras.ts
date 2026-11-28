@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { GeoBuilder } from './geo';
+import { RiderModel, type RiderPose } from './RiderModel';
 
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -188,11 +189,24 @@ const HAIRS = [0x23160f, 0x5a3a1c, 0x9a9a9a, 0x17181c];
 
 export interface DriverRig {
   root: THREE.Group;        // sits on the window sill; local +X points out of the window
-  arm: THREE.Group;         // the fist-shaking arm
+  arm: THREE.Group;         // the fist-shaking arm (code-made driver only)
   bubble: THREE.Sprite;
   bubbleY: number;          // where the bubble sits above the window
   out: number;              // 0 inside .. 1 leaning right out (smoothed by the view)
+  model: RiderModel | null; // the character model, when this driver has one (0.11.0)
+  who: string;              // which character: 'taxi', 'van', 'bus', or '' for the code-made driver
+  outSign: number;          // which side of the character the window is on: +1 his right, -1 his left
+  pose: RiderPose | null;
 }
+
+/** A driver's character model: a copy of the scene with its own skeleton, and the shared picture (see AssetManager.driver). */
+export interface DriverCharacter { kind: string; scene: THREE.Object3D; texture: THREE.Texture; }
+
+/**
+ * How a character model leans out of a window, in metres before the driver is scaled up: hip-to-shoulder length,
+ * how far inside the door and below the sill the hips sit, the lean forward and the lean out (radians).
+ */
+const DRIVER = { spine: 0.5, inside: 0.14, below: 0.2, lean: 0.3, roll: 0.62 };
 
 const driverGeo = new Map<string, { body: THREE.BufferGeometry; arm: THREE.BufferGeometry }>();
 
@@ -202,9 +216,44 @@ const driverGeo = new Map<string, { body: THREE.BufferGeometry; arm: THREE.Buffe
  * left (a passenger, used when the driver's side faces the kerb).
  * `face` -1 looks towards the front of the vehicle, +1 looks back down the road.
  */
-export function makeDriver(kind: string, side: number, face: number, seed: number, material: THREE.Material, blenderModel = false): DriverRig {
+export function makeDriver(kind: string, side: number, face: number, seed: number, material: THREE.Material, blenderModel = false, character: DriverCharacter | null = null): DriverRig {
   const table = blenderModel ? WINDOW_MODEL : WINDOW;
   const w = table[kind] ?? table.car;
+  const root = new THREE.Group();
+  root.position.set(side * w.half, w.sill, -w.front);
+  if (side < 0) root.rotation.y = Math.PI;       // local +X always points out of the window
+  const arm = new THREE.Group();
+  const localFace = side < 0 ? -face : face;     // the way they face along the root's own Z
+  let model: RiderModel | null = null;
+  if (character) {
+    // the character model: scaled by the length of the back, because the legs are never seen
+    const m = new RiderModel(character.scene, character.texture, DRIVER.spine, 'spine');
+    if (m.ok) {
+      m.hideLegs();
+      m.group.traverse(o => { o.castShadow = false; });
+      if (localFace > 0) m.group.rotation.y = Math.PI;    // the model faces -Z
+      root.add(m.group);
+      model = m;
+    }
+  }
+  if (!model) addCodeDriver(root, arm, side, face, seed, material);
+  root.add(arm);
+  const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeBubbleTexture(SHOUTS[seed % SHOUTS.length]), transparent: true, depthWrite: false }));
+  bubble.position.set(1.0, kind === 'bus' ? 2.1 : 1.9, 0);
+  bubble.material.depthTest = false;      // a comic bubble is never hidden behind its own vehicle
+  bubble.scale.set(0.01, 0.01, 1);
+  bubble.renderOrder = 6;
+  root.add(bubble);
+  root.visible = false;
+  const pose: RiderPose | null = model ? {
+    hip: new THREE.Vector3(), lean: 0, ankles: [new THREE.Vector3(), new THREE.Vector3()], footPitch: [0, 0],
+    grips: [new THREE.Vector3(), new THREE.Vector3()], headYaw: 0, headPitch: 0, headRoll: 0, roll: 0, wave: [0, 0], legs: false,
+  } : null;
+  return { root, arm, bubble, bubbleY: bubble.position.y, out: 0, model, who: model ? character!.kind : '', outSign: localFace > 0 ? -1 : 1, pose };
+}
+
+/** The code-made driver: a ball for the shoulders, a head with a furious face, and an arm with a fist. The fallback when there is no character model. */
+function addCodeDriver(root: THREE.Group, arm: THREE.Group, side: number, face: number, seed: number, material: THREE.Material): void {
   const look = seed % 12;
   const key = `${look}:${face}`;
   let geo = driverGeo.get(key);
@@ -230,25 +279,34 @@ export function makeDriver(kind: string, side: number, face: number, seed: numbe
     geo = { body: b.build(), arm: a.build() };
     driverGeo.set(key, geo);
   }
-  const root = new THREE.Group();
-  root.position.set(side * w.half, w.sill, -w.front);
-  if (side < 0) root.rotation.y = Math.PI;       // local +X always points out of the window
   const body = new THREE.Mesh(geo.body, material);
   // rotating the root for the left-hand window turns the face round too; undo that
   if (side < 0) body.scale.z = -1;
   root.add(body);
-  const arm = new THREE.Group();
   arm.position.set(0.1, 0.12, (side < 0 ? -face : face) * 0.3);
   arm.add(new THREE.Mesh(geo.arm, material));
-  root.add(arm);
-  const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeBubbleTexture(SHOUTS[seed % SHOUTS.length]), transparent: true, depthWrite: false }));
-  bubble.position.set(1.0, kind === 'bus' ? 2.1 : 1.9, 0);
-  bubble.material.depthTest = false;      // a comic bubble is never hidden behind its own vehicle
-  bubble.scale.set(0.01, 0.01, 1);
-  bubble.renderOrder = 6;
-  root.add(bubble);
-  root.visible = false;
-  return { root, arm, bubble, bubbleY: bubble.position.y, out: 0 };
+}
+
+const shoulder = new THREE.Vector3();
+
+/** Pose a character model at its window: chest on the sill, the outside fist pumping in the air, the other hand on the door, shouting at the rider. */
+function poseCharacter(rig: DriverRig, t: number): void {
+  const m = rig.model!, P = rig.pose!, s = rig.outSign;
+  const outer = s > 0 ? 1 : 0, inner = 1 - outer;            // RiderPose lists left then right
+  P.hip.set(-s * DRIVER.inside, -DRIVER.below, 0);
+  P.lean = DRIVER.lean + Math.sin(t * 0.5) * 0.05;
+  P.roll = -s * (DRIVER.roll + Math.sin(t * 0.5 + 2) * 0.05);
+  // the fist: up in the air at the top of each pump, down to just outside the shoulder at the bottom
+  m.joint(s > 0 ? 'rUpper' : 'lUpper', shoulder);
+  const len = m.upperArm + m.foreArm;
+  P.grips[outer].set(shoulder.x + s * len * 0.62, shoulder.y + len * 0.18, shoulder.z - len * 0.42);
+  P.wave![outer] = 0.62 + 0.38 * Math.sin(t);
+  P.wave![inner] = 0;
+  P.grips[inner].set(s * 0.05, 0.05, -0.2);                   // the other hand grips the top of the door
+  P.headYaw = -s * 0.4 + Math.sin(t * 0.5 + 1) * 0.14;        // towards the rider, shaking with rage
+  P.headPitch = Math.sin(t) * 0.06;
+  P.headRoll = Math.sin(t * 0.5) * 0.08;
+  m.pose(P);
 }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -266,6 +324,7 @@ export function poseDriver(rig: DriverRig, gap: number, reach: number, time: num
   rig.root.scale.setScalar((0.2 + 0.8 * o) * size);  // larger than life so it reads at speed
   // the fist pumps up and down and the whole arm shakes
   const t = time * 15 + phase;
+  if (rig.model) poseCharacter(rig, t);
   rig.arm.rotation.z = -0.25 + Math.sin(t) * 0.32 * o;
   rig.arm.rotation.x = Math.sin(t * 0.5 + 1) * 0.3 * o;
   rig.arm.position.y = 0.12 + Math.abs(Math.sin(t)) * 0.08;

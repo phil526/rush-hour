@@ -37,6 +37,8 @@ export interface RiderPose {
   roll?: number;
   /** Raise an arm in a wave instead of reaching for its grip: 0 = no, 1 = fully up. Left then right. Used by the passenger. */
   wave?: [number, number];
+  /** False for someone seen from the waist up (a driver at a window): the legs are left alone. See `hideLegs`. */
+  legs?: boolean;
 }
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
@@ -62,9 +64,10 @@ export class RiderModel {
 
   /**
    * `scene` is the loaded GLB scene (the model standing, facing +Z, feet on the ground).
-   * `legLength` is how long hip-to-ankle should be in the game, which sets the scale.
+   * `legLength` is how long hip-to-ankle should be in the game, which sets the scale;
+   * with `fit` 'spine' it is how long hip-to-shoulder should be instead (for someone whose legs are never seen).
    */
-  constructor(scene: THREE.Object3D, texture: THREE.Texture | null, legLength: number) {
+  constructor(scene: THREE.Object3D, texture: THREE.Texture | null, legLength: number, fit: 'legs' | 'spine' = 'legs') {
     let skinned: THREE.SkinnedMesh | null = null, tris = 0;
     scene.traverse(o => {
       const m = o as THREE.SkinnedMesh;
@@ -108,7 +111,7 @@ export class RiderModel {
     this.setPrefix(order[0]);
     this.fk();
     const P = (k: string, out = new THREE.Vector3()) => out.setFromMatrixPosition(this.mat[this.idx[k]]);
-    const raw = P('lThigh').distanceTo(P('lShin')) + P('lShin').distanceTo(P('lFoot'));
+    const raw = fit === 'spine' ? P('lUpper').y - P('lThigh').y : P('lThigh').distanceTo(P('lShin')) + P('lShin').distanceTo(P('lFoot'));
     scene.scale.setScalar(legLength / raw);
     this.setPrefix(order[0]);
     this.fk();
@@ -120,6 +123,12 @@ export class RiderModel {
     // the model stands on the ground (y = 0) in its rest pose, so the ankle's height is simply its rest height
     this.ankleHeight = P('lFoot').y;
     for (const k of Object.keys(this.idx)) this.restRot[k] = this.rot[this.idx[k]].clone();
+  }
+
+  /** Shrink the legs to nothing at the hips, for someone who leans out of a window: nothing can poke through the door. */
+  hideLegs(): void {
+    if (!this.ok) return;
+    for (const k of ['lThigh', 'rThigh']) this.bones[this.idx[k]].scale.setScalar(0.001);
   }
 
   /** The fixed transform from rider space down to the skeleton's root bone's parent. */
@@ -222,10 +231,12 @@ export class RiderModel {
       const L = s === 0, sx = L ? -1 : 1;
       // legs
       const thigh = L ? 'lThigh' : 'rThigh', shin = L ? 'lShin' : 'rShin', foot = L ? 'lFoot' : 'rFoot';
-      this.reach(thigh, shin, foot, t.ankles[s], new THREE.Vector3(sx * 0.35, 0.25, -1));
-      q1.setFromAxisAngle(X, t.footPitch[s]);
-      q3.multiplyQuaternions(q1, this.restRot[foot]);
-      this.setRot(foot, q3.clone());
+      if (t.legs !== false) {
+        this.reach(thigh, shin, foot, t.ankles[s], new THREE.Vector3(sx * 0.35, 0.25, -1));
+        q1.setFromAxisAngle(X, t.footPitch[s]);
+        q3.multiplyQuaternions(q1, this.restRot[foot]);
+        this.setRot(foot, q3.clone());
+      }
       // arms
       const upper = L ? 'lUpper' : 'rUpper', fore = L ? 'lFore' : 'rFore', hand = L ? 'lHand' : 'rHand';
       const wave = t.wave ? t.wave[s] : 0;

@@ -30,6 +30,8 @@ const LAMPS: Record<string, [number, number]> = { bus: [0.89, 0.9], taxi: [0.66,
 const TOKENS: Record<PowerUpId, string> = { rush: 'LDN_Pickup_Rush', magnet: 'LDN_Pickup_Magnet', shield: 'LDN_Pickup_Shield', double: 'LDN_Pickup_Double' };
 
 const MAX_COINS = 260;
+/** What the coin's Blender materials become under the polished-gold matcap. */
+const COIN_TINTS = { LDN_MAT_CoinGold: 0xffe2a0, LDN_MAT_CoinGoldDeep: 0xf2b45a, LDN_MAT_CoinGoldPale: 0xfff3c4 };
 const MAX_SHADOWS = 96;
 
 /** Turn of the Blender bus shelter so its open side faces the road from the left-hand pavement. */
@@ -53,6 +55,8 @@ export class EntityViews {
   private coins: THREE.InstancedMesh;
   private coinCode: THREE.BufferGeometry;
   private coinModelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3, emissive: 0x7a4c00, emissiveIntensity: 0.55 });
+  /** The polished finish (0.11.0): the Blender coin drawn with a matcap of polished gold. Null until its picture has loaded. */
+  coinPolish: THREE.MeshMatcapMaterial | null = null;
   /** True when the Blender coin is in use: it spins all the way round, where the flat placeholder only sways. */
   coinModel = false;
   private coinGlow: THREE.Points;
@@ -101,6 +105,19 @@ export class EntityViews {
   }
 
   /** Drop every pooled obstacle, vehicle and pedestrian so they are rebuilt (after models load, or when models are switched on or off). */
+  /** Give the coins their polished finish. Called once the matcap picture has loaded; before that they use the plain gold. */
+  polishCoins(matcap: THREE.Texture): void {
+    this.coinPolish = new THREE.MeshMatcapMaterial({ matcap, vertexColors: true });
+    this.rebuildCoin();
+  }
+
+  private rebuildCoin(): void {
+    const coin = this.coinPolish ? this.assets.baked('LDN_Kit_Pickups', 'LDN_Pickup_Coin', COIN_TINTS) : this.assets.baked('LDN_Kit_Pickups', 'LDN_Pickup_Coin');
+    this.coinModel = !!coin;
+    this.coins.geometry = coin ? coin.geometry : this.coinCode;
+    this.coins.material = coin ? (this.coinPolish ?? this.coinModelMat) : this.mats.coin;
+  }
+
   rebuild(): void {
     for (const views of [this.obstacleViews, this.vehicleViews, this.pedViews]) {
       for (const [, view] of views) this.group.remove(view.obj);
@@ -112,10 +129,9 @@ export class EntityViews {
     this.pickupViews.clear();
     this.pools.clear();
     // the coin: the Blender one if it is there
-    const coin = this.assets.baked('LDN_Kit_Pickups', 'LDN_Pickup_Coin');
-    this.coinModel = !!coin;
-    this.coins.geometry = coin ? coin.geometry : this.coinCode;
-    this.coins.material = coin ? this.coinModelMat : this.mats.coin;
+    // with the polished finish the gold comes from the matcap, so the model's own colours become light tints:
+    // bright rim, a slightly duller sunken field, a pale star
+    this.rebuildCoin();
   }
 
   private acquire(key: string, make: () => THREE.Object3D): THREE.Object3D {
@@ -210,8 +226,11 @@ export class EntityViews {
     for (const veh of world.traffic.vehicles) {
       let view = this.vehicleViews.get(veh.id);
       if (!view) {
-        const key = `veh:${veh.kind}:${veh.variant}:${veh.id % 6}`;
-        const obj = this.acquire(key, () => this.makeVehicle(veh.kind, veh.variant, veh.length, veh.id % 6));
+        // on the title screen the van is in the far lane, so its driver's window faces away from the camera:
+        // there it is the mate in the passenger seat who leans out, on the rider's side
+        const mate = !!veh.chaser && veh.lane === 2;
+        const key = `veh:${veh.kind}:${veh.variant}:${veh.id % 6}${mate ? ':mate' : ''}`;
+        const obj = this.acquire(key, () => this.makeVehicle(veh.kind, veh.variant, veh.length, veh.id % 6, mate ? -1 : 1));
         const fresh = obj.userData.rig as DriverRig | undefined;
         if (fresh) { fresh.out = 0; fresh.root.visible = false; }
         view = { obj, key, stamp };
@@ -226,8 +245,9 @@ export class EntityViews {
       const rig = view.obj.userData.rig as DriverRig | undefined;
       // the title screen's pack: leaning out the whole time, the bubbles coming and going
       if (rig) poseDriver(rig, veh.chaser ? 76 + Math.sin(time * 1.3 + veh.id * 2) * 26 : veh.s - riderS, 125, time, veh.id * 2.3, dt, veh.chaser ? 1.35 : 1.5, veh.chaser ? 0.5 : 1);
-      // on the title screen the kerb-lane driver's bubble sits over his own roof, clear of the rider and his passenger
-      if (rig) rig.bubble.position.x = veh.chaser && veh.lane === 0 ? -0.7 : 1.0;
+      // on the title screen the bubbles of the two beside the rider sit over their own roofs, clear of the rider and his
+      // passenger, and the bus driver's sits over his own head, clear of the edge of a phone's screen
+      if (rig) rig.bubble.position.x = !veh.chaser ? 1.0 : veh.lane !== 1 ? -0.7 : 0.3;
       nShadow = this.shadow(nShadow, pose.x, pose.z, pose.heading, veh.width * 1.45, veh.length * 1.25);
     }
     for (const [id, view] of this.vehicleViews) if (view.stamp !== stamp) { this.release(view); this.vehicleViews.delete(id); }
@@ -360,7 +380,7 @@ export class EntityViews {
     const group = new THREE.Group();
     const body = this.assets.createVehicle(kind, variant);
     group.add(body);
-    const rig = makeDriver(kind, side, 1, seed, this.mats.prop, !!body.userData.production);
+    const rig = makeDriver(kind, side, 1, seed, this.mats.prop, !!body.userData.production, this.assets.driver(kind, seed));
     group.add(rig.root);
     group.userData.rig = rig;
     return group;
@@ -387,13 +407,14 @@ export class EntityViews {
     return group;
   }
 
-  private makeVehicle(kind: string, variant: number, length: number, seed = 0): THREE.Object3D {
+  private makeVehicle(kind: string, variant: number, length: number, seed = 0, side = 1): THREE.Object3D {
     const group = new THREE.Group();
     const body = this.assets.createVehicle(kind, variant);
     const model = !!body.userData.production;
     group.add(body);
     // the driver sits on the right (UK), which for oncoming traffic is the side nearest the rider
-    const rig = makeDriver(kind, 1, -1, seed, this.mats.prop, model);
+    // (`side` -1 is the passenger's window: the title screen's van)
+    const rig = makeDriver(kind, side, -1, seed, this.mats.prop, model, this.assets.driver(kind, seed));
     group.add(rig.root);
     group.userData.rig = rig;
     // headlight glow so oncoming traffic reads from far away

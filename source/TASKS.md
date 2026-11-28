@@ -5,6 +5,12 @@ same change as the work.
 
 ## Waiting on Philip
 
+- [ ] Look at the three driver characters (0.11.0) on the home screen and
+      in a run: are they angry and funny enough, the right size at the
+      window, and is it right that the van's mate (not its driver) leans out
+      on the home screen? Should cars get a driver of their own (37 credits)?
+- [ ] Look at the polished coin (0.11.0): is the gold right, and does the
+      bicycle on its face read at speed?
 - [ ] Look at the little sister on the home screen (0.10.0): is she the
       right size, can you see her face well enough, should she do more than
       wave, and should she appear anywhere else (game over screen, a run)?
@@ -86,6 +92,17 @@ same change as the work.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Done in 0.11.0
+
+- [x] Philip's request (28 November, 17:08): character models for the angry
+      people hanging out of the taxi, the van and the bus. His pick: "The
+      three you named, like the rider". Three generated models, 111 credits.
+      Cars borrow them. All three can be seen on the home screen.
+- [x] Philip's request (17:29): the coin made in Blender with a polished
+      look. New coin model and a polished-gold finish rendered in Blender.
+- [x] Character files packed to about half their size (`pack_glb.py`).
+- [x] Published to the Claude link and GitHub.
 
 ## Done in 0.10.0
 

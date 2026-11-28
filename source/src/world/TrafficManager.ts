@@ -31,7 +31,7 @@ export interface Vehicle {
   shouted: boolean;          // the driver has already had a go at the rider
   bumped: boolean;           // shoved aside by a rush; slides off towards the kerb
   /** Title screen only: one of the furious pack following the rider. `back` is how far behind it sits. */
-  chaser?: boolean; back?: number;
+  chaser?: boolean; back?: number; wide?: number;
 }
 
 export interface TrafficZone { a: number; b: number; }
@@ -100,13 +100,15 @@ export class TrafficManager {
    * views as the rest; `follow` keeps them in place behind him.
    */
   addChasers(playerS: number): void {
-    const pack: [VehicleKind, number, number][] = [['taxi', 0, 7.2], ['van', 2, 9.8], ['bus', 1, 22]];
-    for (const [kind, lane, back] of pack) {
+    // kind, lane, metres behind the rider, metres to the side of the lane's middle: the two beside the rider keep
+    // a little wide of him, so that the people leaning out of them (0.11.0) are not hidden behind him
+    const pack: [VehicleKind, number, number, number][] = [['taxi', 0, 7.2, -0.3], ['van', 2, 9.4, 0.5], ['bus', 1, 17.5, -0.35]];
+    for (const [kind, lane, back, wide] of pack) {
       const size = VEHICLE_SIZE[kind];
       this.vehicles.push({
-        id: this.nextId++, kind, variant: 0, s: playerS - back, x: LANE_X[lane], lane, velocity: 1,
+        id: this.nextId++, kind, variant: 0, s: playerS - back, x: LANE_X[lane] + wide, lane, velocity: 1,
         length: size.length, width: size.width, height: size.height,
-        passed: true, hit: false, shouted: true, bumped: false, chaser: true, back,
+        passed: true, hit: false, shouted: true, bumped: false, chaser: true, back, wide,
       });
     }
   }
@@ -116,7 +118,7 @@ export class TrafficManager {
     for (const v of this.vehicles) {
       if (!v.chaser) continue;
       v.s = playerS - v.back! + Math.sin(time * 0.9 + v.id * 2.1) * (v.kind === 'bus' ? 0.5 : 0.9);
-      v.x = LANE_X[v.lane] + Math.sin(time * 0.55 + v.id * 1.3) * 0.22;
+      v.x = LANE_X[v.lane] + v.wide! + Math.sin(time * 0.55 + v.id * 1.3) * 0.22;
     }
   }
 

@@ -2,6 +2,58 @@
 
 Newest first. Dates are UK dates.
 
+## 0.11.0 (28 November 2026): the angry drivers are characters, and a polished coin
+
+Philip said (17:08): "We need character models for the angry passengers
+hanging outside the car. So the guys outside the van or the taxi both need,
+and also the bus driver, all need character models." On the decision card he
+chose "The three you named, like the rider" (17:10). Then (17:29): "Make the
+collectible coins in Blender as well. I want it to have that nice polished
+look."
+
+- **Three driver characters.** The taxi driver (flat cap, check shirt, dark
+  jacket), the van driver (bald, beard, hi-vis vest over a hoodie) and the
+  bus driver (peaked cap with a gold band, navy jumper, shirt and tie) are
+  now generated 3D models in the rider's style, taken from the drivers on
+  sheet 18. They lean out of the window from the waist up, pump one fist in
+  the air, hold the door with the other hand and shake their heads at the
+  rider. They appear wherever the code-made drivers did: on the home
+  screen's three chasers, on oncoming traffic and on stopped vehicles.
+- **Cars borrow them.** The hatchback has no driver of its own, so each car
+  is driven by one of the three.
+- **Home screen.** The pack is spread a little wider and the bus rides
+  closer, so all three can be seen past the rider and his sister. The van is
+  in the far lane, where its driver's window faces away from the camera, so
+  there it is the mate in the passenger seat who leans out, on the rider's
+  side. Where the rider sits has not changed.
+- **How they were made.** One turnaround picture each (sheets 24 to 26,
+  Higgsfield, 2 credits each) and one Meshy model each (35 credits each):
+  111 credits, the amount Philip approved. Each is about 12,450 triangles
+  with 24 bones and a 1024 pixel picture. The taxi driver came back with
+  open hands (asking the service for an "A-pose" re-poses the hands), so
+  `tools/rider3d/make_fists.py` rolls his fingers into fists on the mesh;
+  the other two were made without that option and kept their drawn fists.
+- **Fallback.** With Settings > 3D models Off, or in a build without the
+  files, the code-made drivers are back.
+- **The coin.** Rebuilt in Blender (`make_pickups.py`): a chunky gold piece
+  with a rounded raised rim, a slightly domed field and the bicycle from
+  sheet 07 standing out of each face in ridged relief (1,104 triangles;
+  the old coin was 388). A first version had a
+  star; the bicycle is what the art sheet shows.
+- **The polished look.** A new script, `tools/blender/make_matcap.py`,
+  photographs a polished gold ball in a small studio in Blender (Cycles): a
+  soft box, two strip lights, a warm floor. The game looks each point of the
+  coin up on that ball by the way it faces the camera, so the studio's
+  highlights slide across the coin as it spins, at almost no cost on a
+  phone. `art/renders/coin.png` is the same coin in the same studio.
+- **Smaller files.** `tools/rider3d/pack_glb.py` stores a character's mesh
+  as small whole numbers (glTF's standard quantisation), which halves the
+  file with no visible change: the rider went from 1.55 MB to 0.79 MB and
+  his sister from 1.59 MB to 0.81 MB. The page is 13.99 MB with all three
+  drivers (13.68 MB at 0.10.0), inside the 16 MB limit of the Claude link.
+- **New tools.** `node scripts/drivers.mjs` photographs each driver from
+  four sides; `node scripts/scene.mjs coins` photographs a line of coins.
+
 ## 0.10.0 (28 November 2026): a little sister on the back of the bike
 
 Philip said (16:06) of the home screen: "there's a character sitting on the

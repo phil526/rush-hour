@@ -152,7 +152,7 @@ the game still runs and Settings says so.
 | Command | What it covers |
 | --- | --- |
 | `npm test` | 43 tests. 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
-| `npm run e2e` | 190 browser checks (13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
+| `npm run e2e` | 204 browser checks (14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
 | `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole nine minutes |
 | `node scripts/pages.mjs && node scripts/pages-check.mjs` | The GitHub Pages build: 9 checks, served from a `/rush-hour/` sub-folder like the real site. It boots, has a manifest and icons, registers its service worker, and starts a run again with the network off |
 | `E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html` | The same checks on the artifact page under a strict content security policy |
@@ -190,6 +190,39 @@ fixed distance `back`, kept behind the rider by `TrafficManager.follow()`
 spawns). The menu camera in `CameraController` sits ahead of the rider and
 looks back. `EntityViews` draws their drivers with smaller shout bubbles
 (and, since 0.10.0, moves the kerb-lane driver's bubble over his own roof).
+
+**Driver characters (0.11.0).** `AssetManager` finds
+`ldn_character_driver_{taxi,van,bus}.glb` and `.jpg` with `import.meta.glob`
+(optional files; `DRIVER_KINDS` lists the ones present) and
+`assets.driver(kind, seed)` hands out a copy with its own skeleton
+(`SkeletonUtils.clone`) and the shared picture; a car gets one of the three
+by its seed. `makeDriver()` in `extras.ts` wraps it in a `RiderModel` scaled
+by the length of the back (`fit: 'spine'`), tucks the legs away
+(`hideLegs()`, the pose's `legs: false` skips the leg solver) and turns it to
+face the way the old code-made head did. Each frame `poseCharacter()` sets
+the hips inside and below the sill, a lean forward and a roll out of the
+window, the outside fist pumping (`wave`), the inside hand on the door and
+the head shaking; the constants are in `DRIVER`. No model, or 3D models Off:
+`addCodeDriver()` builds the old spheres and tubes. On the title screen
+`TrafficManager.addChasers()` gives each chaser a sideways offset (`wide`)
+and `EntityViews` asks for the van's rig at the passenger window (`side`
+-1), because its driver's window faces away from the menu camera.
+`node scripts/drivers.mjs` photographs each chaser's driver from four sides.
+
+**Polished coin (0.11.0).** `assets.goldMatcap()` loads
+`assets/textures/ldn_matcap_gold.jpg` (see BLENDER_PIPELINE.md) and
+`EntityViews.polishCoins()` swaps the coins' instanced mesh to a
+`MeshMatcapMaterial` with the coin's three materials baked as light tints
+(`COIN_TINTS`). Until the picture loads, or if it fails, the coin keeps its
+old standard material. A matcap needs no lights and no environment map, so
+the cost per coin is one texture look-up.
+
+**Smaller character files (0.11.0).** `tools/rider3d/pack_glb.py` rewrites a
+character GLB with glTF's `KHR_mesh_quantization`: 16-bit positions, 8-bit
+normals, 16-bit texture coordinates, 8-bit weights. The scale and offset
+that undo the whole-number positions are folded into the inverse bind
+matrices, because three.js draws a skinned mesh from its bones and ignores
+the mesh's own transform. Three.js reads the result as it is.
 
 **Passenger (0.10.0).** `CyclistView.setPassenger()` makes a second
 `RiderModel` from `LDN_Character_Passenger` (scaled by `PASSENGER_LEG`), and
@@ -305,6 +338,7 @@ pedestrians and traffic reaches about 95,000, which is over the 80,000 target
 in `ASSET_MANIFEST.md` and wants watching on a real phone.
 
 `node scripts/rider.mjs` photographs the rider from seven sides (`DUO=1`: the rider and his passenger, four views);
+`node scripts/drivers.mjs` photographs the angry drivers on the home screen's chasers (`KINDS=taxi,van,bus`, `MODELS=0` for the code-made ones);
 `node scripts/modelview.mjs <file.glb>` photographs any GLB on its own.
 
 ## Events added in 0.2.0
@@ -314,7 +348,7 @@ in `ASSET_MANIFEST.md` and wants watching on a real phone.
 with every other event, the simulation only emits; sound, particles, camera
 jolts and the HUD listen in `GameStateManager.wireEvents`.
 
-Drivers are views only. `EntityViews` adds a rig to every oncoming vehicle and
+Drivers are views only (since 0.11.0 character models where the files exist, see "Driver characters"). `EntityViews` adds a rig to every oncoming vehicle and
 to stopped vehicles flagged `angry` by the obstacle manager, and `poseDriver`
 animates it from the distance to the rider. Objects smashed by a Rush leave the
 obstacle view map and tumble for 0.9 s in `EntityViews.flying` before going back
