@@ -30,27 +30,91 @@ def both(parts, fn):
 
 
 def coin():
-    p = []
-    gold = mat('CoinGold', 0xF7B81E, 0.3, metallic=0.4)
-    deep = mat('CoinGoldDeep', 0xE08A0A, 0.35, metallic=0.4)
-    pale = mat('CoinGoldPale', 0xFFE27A, 0.3, metallic=0.4)
-    p.append(k.cyl('disc', 0.4, 0.07, (0, 0, 0), deep, 'Y', verts=20))
-    p.append(k.torus('rim', 0.395, 0.045, (0, 0, 0), gold, 'Y', 20, 5))
+    """The coin (0.11.0): a chunky polished gold piece, as on sheet 07. A raised, rounded rim round a sunken,
+    very slightly domed field, and a bicycle standing out of each face in ridged relief. The shapes are cut so
+    that light slides over them as the coin spins: the game draws it with a polished-gold matcap made by
+    make_matcap.py, which needs soft curves on the rim and flat facets on the bicycle."""
+    import bmesh
+    import bpy
+    from mathutils import Vector
+    gold = mat('CoinGold', 0xF7B81E, 0.18, metallic=1.0)
+    deep = mat('CoinGoldDeep', 0xE08A0A, 0.3, metallic=1.0)
+    pale = mat('CoinGoldPale', 0xFFE27A, 0.15, metallic=1.0)
+    seg = 24
+    # half the coin's outline from the middle of a face out to the edge: (radius, height above the mid plane, material)
+    # the field is a very shallow dome, not a flat plate: a flat plate would be one flat colour under the matcap
+    outline = [(0.0, 0.036, 1), (0.17, 0.032, 1), (0.285, 0.024, 1), (0.305, 0.03, 0), (0.325, 0.046, 0), (0.348, 0.052, 0), (0.385, 0.042, 0), (0.4, 0.018, 0), (0.4, 0.0, 0)]
+    bm = bmesh.new()
+    rings = {}
+    for s in (1, -1):
+        for i, (r, h, _) in enumerate(outline):
+            if r == 0:
+                rings[(s, i)] = [bm.verts.new((0, s * h, 0))]
+            elif h == 0 and s == -1:
+                rings[(s, i)] = rings[(1, i)]
+            else:
+                rings[(s, i)] = [bm.verts.new((r * math.cos(a), s * h, r * math.sin(a))) for a in (2 * math.pi * k_ / seg for k_ in range(seg))]
+        for i in range(len(outline) - 1):
+            a, b, m = rings[(s, i)], rings[(s, i + 1)], outline[i][2]
+            for k_ in range(seg):
+                n = (k_ + 1) % seg
+                vs = [a[0], b[k_], b[n]] if len(a) == 1 else [a[k_], b[k_], b[n], a[n]]
+                f = bm.faces.new(vs if s == 1 else vs[::-1])
+                f.material_index = m
+                f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
-    def face(facing, s):
-        d = 0.037
-        p.append(k.disc('field', facing, (0, 0), 0.34, d, gold, 16))
-        for cx in (-0.14, 0.14):   # a little bicycle: two wheels and a frame
-            p.append(k.disc('wheel', facing, (cx, -0.06), 0.105, d + 0.006, pale, 10))
-            p.append(k.disc('wheel_in', facing, (cx, -0.06), 0.06, d + 0.01, gold, 8))
-        for a, b in (((-0.14, -0.06), (-0.02, -0.06)), ((-0.02, -0.06), (-0.07, 0.1)), ((-0.14, -0.06), (-0.07, 0.1)), ((-0.07, 0.1), (0.09, 0.1)), ((-0.02, -0.06), (0.09, 0.1)), ((0.09, 0.1), (0.14, -0.06)), ((0.09, 0.1), (0.07, 0.17))):
-            dx, dz = b[0] - a[0], b[1] - a[1]
-            ln = math.hypot(dx, dz)
-            nx, nz = -dz / ln * 0.014, dx / ln * 0.014
-            pts2 = [(a[0] + nx, a[1] + nz), (b[0] + nx, b[1] + nz), (b[0] - nx, b[1] - nz), (a[0] - nx, a[1] - nz)]
-            p.append(k.poly('frame', [(u * -s, s * (d + 0.012), v) for u, v in pts2], pale, (0, s, 0)))
-    both(p, face)
-    return k.join('LDN_Pickup_Coin', p)
+    # the bicycle: every tube and both wheels are ridges, a sloping facet each side of a sharp crest, so each one
+    # catches a different light. They start below the field (so nothing floats) and stop at the height of the rim.
+    base, crest = 0.02, 0.052
+    relief = []
+
+    def face(s, pts):
+        """A facet of the relief on face `s`, from (x, z, height) corners, turned to look out of the coin."""
+        f = bm.faces.new([bm.verts.new((x, s * h, z)) for x, z, h in pts])
+        f.normal_update()
+        if f.normal.y * s < 0:
+            f.normal_flip()
+        f.material_index = 2
+        f.smooth = False
+        relief.append(f)
+
+    def tube(s, p, q, w=0.021):
+        p, q = Vector(p), Vector(q)
+        d = (q - p).normalized()
+        n = Vector((-d.y, d.x))
+        a1, a2, b1, b2, tp, tq = p - n * w, p + n * w, q - n * w, q + n * w, p - d * w, q + d * w
+        P, Q = (p.x, p.y, crest), (q.x, q.y, crest)
+        low = lambda v: (v.x, v.y, base)
+        face(s, [low(a1), low(b1), Q, P])
+        face(s, [low(b2), low(a2), P, Q])
+        for u, v, top in ((a2, tp, P), (tp, a1, P), (b1, tq, Q), (tq, b2, Q)):
+            face(s, [low(u), low(v), top])
+
+    def wheel(s, c, r, w=0.023, n=14):
+        for k_ in range(n):
+            a0, a1 = 2 * math.pi * k_ / n, 2 * math.pi * (k_ + 1) / n
+            at = lambda rad, a, h: (c[0] + rad * math.cos(a), c[1] + rad * math.sin(a), h)
+            face(s, [at(r - w, a0, base), at(r - w, a1, base), at(r, a1, crest), at(r, a0, crest)])
+            face(s, [at(r, a0, crest), at(r, a1, crest), at(r + w, a1, base), at(r + w, a0, base)])
+
+    back, front, crank, seat, head = (-0.14, -0.062), (0.14, -0.062), (-0.015, -0.062), (-0.06, 0.088), (0.094, 0.088)
+    for s in (1, -1):
+        wheel(s, back, 0.1)
+        wheel(s, front, 0.1)
+        for p, q in ((back, crank), (back, seat), (crank, seat), (seat, head), (crank, head), (head, front),
+                     (seat, (-0.07, 0.13)), ((-0.112, 0.136), (-0.036, 0.136)),          # seat post and saddle
+                     (head, (0.084, 0.13)), ((0.058, 0.142), (0.136, 0.126))):             # stem and handlebar
+            tube(s, p, q)
+    me = bpy.data.meshes.new('LDN_Pickup_Coin')
+    bm.to_mesh(me)
+    bm.free()
+    for m in (gold, deep, pale):
+        me.materials.append(m)
+    me.set_sharp_from_angle(angle=math.radians(40))      # the rim stays round; the step down to the field is a crisp line
+    obj = bpy.data.objects.new('LDN_Pickup_Coin', me)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
 
 
 def token(parts, colour, name):

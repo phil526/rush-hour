@@ -28,12 +28,25 @@ Philip yet.**
 | 13 Pedestrians | rushhour_sheet_13_pedestrians.jpg | Yes |
 | 15 Logo and app icon | rushhour_sheet_15_logo_icon.jpg | Partly: the logo is drawn in code after it (0.9.0, temporary); the app icon is not |
 | 17 Skyline | rushhour_sheet_17_skyline.jpg | No |
-| 18 Angry drivers and shout bubbles | rushhour_sheet_18_angry_drivers_bubbles.jpg | No |
+| 18 Angry drivers and shout bubbles | rushhour_sheet_18_angry_drivers_bubbles.jpg | Yes, since 0.11.0: its taxi, van and bus drivers are the three driver characters (see sheets 24 to 26). The bubbles are still drawn in code |
 | 19 Title screen ideas A to D (0.8.0) | rushhour_sheet_19_title_screens.jpg | Yes: design C, built in code in 0.9.0 |
 | 20 Animated logo storyboards 1 to 3 (0.8.0) | rushhour_sheet_20_logo_animation.jpg | Yes: storyboard 1, built in code in 0.9.0 |
 | 21 Button styles A to D (0.8.0) | rushhour_sheet_21_button_styles.jpg | Yes: set B, built in code in 0.9.0 |
 | 22 Passenger ideas A to C (0.10.0; drawn with Higgsfield, not ChatGPT, which had run out of pictures) | rushhour_sheet_22_passenger_ideas.jpg | Yes: Philip picked A, the little sister. The trainers are blurred in the saved copy: the picture model drew marks on them that looked like real brands' |
 | 23 Passenger turnaround, four views in A-pose (0.10.0; Higgsfield) | rushhour_sheet_23_passenger_turnaround.jpg | Yes: the input for her 3D model (`tools/rider3d/input/passenger-*.png`) |
+| 24 Taxi driver turnaround, four views (0.11.0; Higgsfield, from the taxi driver on sheet 18) | rushhour_sheet_24_taxi_driver_turnaround.jpg | Yes: the input for his 3D model (`tools/rider3d/input/driver_taxi-*.png`) |
+| 25 Van driver turnaround (0.11.0; Higgsfield, from sheet 18) | rushhour_sheet_25_van_driver_turnaround.jpg | Yes: the input for his 3D model |
+| 26 Bus driver turnaround (0.11.0; Higgsfield, from sheet 18) | rushhour_sheet_26_bus_driver_turnaround.jpg | Yes: the input for his 3D model |
+
+Added in version 0.11.0: the angry drivers. Philip asked for character
+models for the people hanging out of the taxi, the van and the bus. The
+three drivers on sheet 18 were redrawn with Higgsfield as full turnarounds
+in the rider's style (sheets 24 to 26) and became 3D models the way the
+rider and his sister did. Sheet 18 is now used: for those three characters
+(its shout bubbles are still drawn in code). The coin was rebuilt in Blender
+from the bicycle coin on sheet 07 with a polished finish; no new art was
+needed for it. Nothing further is needed from ChatGPT for either, unless
+Philip wants a driver for the cars as well.
 
 Added in version 0.10.0: the passenger. Philip asked for a model of the
 character on the back of the bike and picked idea A, the rider's little

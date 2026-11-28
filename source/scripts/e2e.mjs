@@ -327,6 +327,10 @@ if (section('Rush, power-ups and angry drivers (phone, scripted rider)')) {
     return false;
   }, 20000));
   await page.screenshot({ path: 'shots/phone-angry.png' });
+  if (await G(page, () => window.__ldn.assets.expects('LDN_Character_Driver_Taxi'))) check('in a run the driver at the window is a character model', await until(page, () => {
+    for (const [, view] of window.__ldn.entities.vehicleViews) { const rig = view.obj.userData.rig; if (rig && rig.root.visible && rig.model && rig.model.joint('head').x * rig.outSign > 0.12) return true; }
+    return false;
+  }, 20000));
   check('traffic whooshes past', await until(page, () => window.__ev.whoosh >= 1, 20000));
   check('still riding, no frame errors', await G(page, () => window.__ldn.lastError === '' && window.__ldn.state === 'playing'), await G(page, () => window.__ldn.lastError));
   await ctx.close();
@@ -351,6 +355,11 @@ if (section('Rider on the start screen, pedestrians on the crossings (phone)')) 
   check('with models off the placeholder rider is shown instead', await until(menu, () => window.__ldn.cyclist.body.visible && !window.__ldn.cyclist.model.group.visible, 5000));
   check('the placeholder blinks', await until(menu, () => window.__ldn.cyclist.lids.visible, 12000));
   if (await G(menu, () => window.__ldn.assets.expects('LDN_Character_Passenger'))) check('and with models off nobody rides on the back', await until(menu, () => !!window.__ldn.cyclist.passenger && !window.__ldn.cyclist.passengerShown, 8000));
+  if (await G(menu, () => window.__ldn.assets.expects('LDN_Character_Driver_Taxi'))) {
+    // the drivers follow Settings > 3D models (the whole set of models), not the rider's own switch
+    await G(menu, () => { const g = window.__ldn; g.assets.useModels = false; g.entities.rebuild(); });
+    check('and with 3D models off the code-made drivers are back at the windows', await until(menu, () => { const g = window.__ldn, rigs = g.world.traffic.vehicles.filter(v => v.chaser).map(v => g.entities.vehicleViews.get(v.id)?.obj.userData.rig); return rigs.length === 3 && rigs.every(r => r && !r.model && r.root.visible && r.root.children.some(c => c.isMesh)); }, 8000));
+  }
   await menu.close();
 
   const page = await open(ctx, 'seed=11&bot&autostart');
@@ -391,6 +400,10 @@ if (section('Blender models in the game (phone, scripted rider)')) {
   const made = (map) => G(page, (name) => { let n = 0, all = 0; for (const v of window.__ldn.entities[name].values()) { all++; let p = false; v.obj.traverse(o => { if (o.userData.production) p = true; }); if (p) n++; } return { n, all }; }, map);
   check('the Blender BMX is under the rider', await until(page, () => window.__ldn.cyclist.bikeModelShown, 20000));
   check('the coins are the Blender coin', await G(page, () => window.__ldn.entities.coinModel && window.__ldn.entities.coins.geometry.attributes.color !== undefined));
+  // 0.11.0: the coin is rebuilt (rounded rim, bicycle in raised relief) with a polished-gold finish (a matcap rendered in Blender)
+  const coin = await G(page, () => { const e = window.__ldn.entities, m = e.coins.material, g = e.coins.geometry; return { type: m.type, matcap: !!(m.matcap && m.matcap.image && m.matcap.image.width === 256), colours: !!m.vertexColors, tris: g.getIndex().count / 3, kit: window.__ldn.assets.triangles('LDN_Kit_Pickups', 'LDN_Pickup_Coin') }; });
+  check('the coin has its polished gold finish', coin.type === 'MeshMatcapMaterial' && coin.matcap && coin.colours, JSON.stringify(coin));
+  check('and is the new coin: a rounded rim and a bicycle in relief on each face', coin.tris === coin.kit && coin.tris > 600 && coin.tris < 1200, JSON.stringify(coin));
   check('every model part the game asks for exists', await G(page, () => {
     const a = window.__ldn.assets, miss = [];
     const need = (id, part) => { const b = a.baked(id, part); if (!b || !b.geometry.attributes.color || b.geometry.attributes.position.count < 12) miss.push(part ?? id); };
@@ -420,6 +433,7 @@ if (section('Blender models in the game (phone, scripted rider)')) {
   await page.screenshot({ path: 'shots/phone-models-off.png' });
   await G(page, () => { const g = window.__ldn; g.save.data.settings.models = true; g.applySettings(); });
   check('switching them back on restores the Blender bike and coins', await until(page, () => window.__ldn.cyclist.bikeModelShown && window.__ldn.entities.coinModel, 5000));
+  check('and the coin is polished again', await G(page, () => window.__ldn.entities.coins.material.type === 'MeshMatcapMaterial'));
   await page.waitForTimeout(1500);
   check('still no errors', await G(page, () => window.__ldn.lastError === '' && window.__ldn.state === 'playing'), await G(page, () => window.__ldn.lastError));
   await ctx.close();
@@ -557,6 +571,24 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   check('a taxi, a van and a bus are on his tail', await G(page, () => { const w = window.__ldn.world, pack = w.traffic.vehicles.filter(v => v.chaser); return pack.map(v => v.kind).sort().join() === 'bus,taxi,van' && pack.every(v => v.s < w.player.s - 3 && v.s > w.player.s - 30); }));
   check('all three are drawn', await until(page, () => { const g = window.__ldn, ids = g.world.traffic.vehicles.filter(v => v.chaser).map(v => v.id); return ids.length === 3 && ids.every(id => g.entities.vehicleViews.has(id)); }, 5000));
   // the passenger on the back pegs: the rider's little sister, home screen only. A build without her model file has nobody on the back.
+  // 0.11.0: the angry drivers are character models (taxi driver, van driver, bus driver), when the build carries them
+  const driverKinds = await G(page, () => ['Taxi', 'Van', 'Bus'].filter(k => window.__ldn.assets.expects('LDN_Character_Driver_' + k)).map(k => k.toLowerCase()));
+  if (driverKinds.length) {
+    const drivers = () => { const g = window.__ldn, out = {}; for (const v of g.world.traffic.vehicles) if (v.chaser) out[v.kind] = g.entities.vehicleViews.get(v.id).obj.userData.rig; return out; };
+    await until(page, () => { const g = window.__ldn; return g.world.traffic.vehicles.filter(v => v.chaser).every(v => { const r = g.entities.vehicleViews.get(v.id)?.obj.userData.rig; return r && r.out > 0.95; }); }, 8000);
+    check(`the ${driverKinds.join(', ')} driver${driverKinds.length > 1 ? 's are their own characters' : ' is his own character'}`, await G(page, `(() => { const d = (${drivers})(); return ${JSON.stringify(driverKinds)}.every(k => d[k] && d[k].model && d[k].model.ok && d[k].who === k && d[k].root.visible); })()`), JSON.stringify(await G(page, `(() => { const d = (${drivers})(); return Object.fromEntries(Object.entries(d).map(([k, r]) => [k, r.who + ':' + !!r.model])); })()`)));
+    const lean = await G(page, `(() => { const d = (${drivers})(), out = {}; for (const k of ${JSON.stringify(driverKinds)}) { const r = d[k], m = r.model, s = r.outSign, j = n => m.joint(n).toArray(); const head = j('head'), hips = j('hips'), lt = j('lThigh'), lf = j('lFoot'), inner = j(s > 0 ? 'lHand' : 'rHand'); out[k] = { headOut: head[0] * s, headUp: head[1], hipsOut: hips[0] * s, hipsUp: hips[1], leg: Math.hypot(lt[0] - lf[0], lt[1] - lf[1], lt[2] - lf[2]), inner: Math.hypot(inner[0] - s * 0.05, inner[1] - 0.05, inner[2] + 0.2), tris: m.triangles }; } return out; })()`);
+    check('they lean out of the window: head outside and above the sill, hips inside and below it', driverKinds.every(k => lean[k].headOut > 0.12 && lean[k].headUp > 0.3 && lean[k].hipsOut < 0 && lean[k].hipsUp < 0), JSON.stringify(lean));
+    check('the van is in the far lane, so it is the mate at the near window who leans out', await G(page, () => { const g = window.__ldn, x = {}; for (const v of g.world.traffic.vehicles) if (v.chaser) x[v.kind] = g.entities.vehicleViews.get(v.id).obj.userData.rig.root.position.x; return x.van < 0 && x.taxi > 0 && x.bus > 0; }));
+    check('the legs are tucked away so nothing pokes through the door', driverKinds.every(k => lean[k].leg < 0.01));
+    check('the inside hand holds the top of the door', driverKinds.every(k => lean[k].inner < 0.12));
+    // the fist: sample it for a second and a half; it must pump up above the head and come down again
+    const fist = await page.evaluate(async ([fn, kinds]) => { const drivers = (0, eval)('(' + fn + ')'), lo = {}, hi = {}, head = {}; const t0 = performance.now(); while (performance.now() - t0 < 1500) { const d = drivers(); for (const k of kinds) { const r = d[k], y = r.model.joint(r.outSign > 0 ? 'rHand' : 'lHand').y; lo[k] = Math.min(lo[k] ?? 9, y); hi[k] = Math.max(hi[k] ?? -9, y); head[k] = r.model.joint('head').y; } await new Promise(r => requestAnimationFrame(r)); } return { lo, hi, head }; }, [String(drivers), driverKinds]);
+    check('the outside fist shakes in the air, up past the head and down again', driverKinds.every(k => fist.hi[k] > fist.head[k] + 0.05 && fist.hi[k] - fist.lo[k] > 0.12), JSON.stringify(fist));
+    check('each driver has a skeleton of their own', await G(page, `(() => { const d = Object.values((${drivers})()).filter(r => r.model), bones = new Set(); for (const r of d) r.model.group.traverse(o => { if (o.isSkinnedMesh) bones.add(o.skeleton); }); return bones.size === d.length; })()`));
+    check('car drivers borrow one of them', await G(page, () => { const a = window.__ldn.assets, kinds = new Set([0, 1, 2, 3, 4, 5].map(n => a.driver('car', n)?.kind)); return kinds.size >= 1 && !kinds.has(undefined); }));
+    check('the character models stay light enough for a phone', driverKinds.every(k => lean[k].tris > 3000 && lean[k].tris < 16000), JSON.stringify(Object.fromEntries(driverKinds.map(k => [k, lean[k].tris]))));
+  } else console.log('  (this build has no driver models: the code-made drivers lean out, driver model checks not run)');
   const expectsPassenger = await G(page, () => window.__ldn.assets.expects('LDN_Character_Passenger'));
   if (expectsPassenger) {
     check('his little sister rides on the back of the bike', await until(page, () => window.__ldn.cyclist.passengerShown, 30000), await G(page, () => window.__ldn.assets.errors.join('; ')));

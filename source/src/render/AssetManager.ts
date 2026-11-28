@@ -9,6 +9,7 @@
 // Loaded models are cached; instances are cheap clones that share geometry.
 
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GeoBuilder } from './geo';
 import { buildObstacle, buildVehicle } from './props';
@@ -37,6 +38,20 @@ const passengerFiles = import.meta.glob('../../assets/models/ldn_character_passe
 const passengerUrl = Object.entries(passengerFiles).find(([k]) => k.endsWith('.glb'))?.[1];
 const passengerTextureUrl = Object.entries(passengerFiles).find(([k]) => k.endsWith('.jpg'))?.[1];
 
+// The angry drivers who lean out of the taxi, van and bus windows. Optional in the same way: a vehicle whose
+// driver has no model file keeps the code-made driver.
+const driverFiles = import.meta.glob('../../assets/models/ldn_character_driver_*.{glb,jpg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const driverId = (kind: string) => `LDN_Character_Driver_${kind[0].toUpperCase()}${kind.slice(1)}`;
+/** The kinds of vehicle whose driver has a model in this build, in a fixed order. */
+export const DRIVER_KINDS: string[] = [];
+for (const kind of ['taxi', 'van', 'bus']) {
+  if (Object.keys(driverFiles).some(k => k.endsWith(`driver_${kind}.glb`)) && Object.keys(driverFiles).some(k => k.endsWith(`driver_${kind}.jpg`))) DRIVER_KINDS.push(kind);
+}
+
+// The picture of a polished gold ball, rendered in Blender (tools/blender/make_matcap.py), that gives the coin its shine.
+const matcapFiles = import.meta.glob('../../assets/textures/ldn_matcap_gold.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const goldMatcapUrl = Object.values(matcapFiles)[0];
+
 /** 'generated' = made by an image-to-3D service from the concept art, not yet rebuilt in Blender. */
 export type AssetStatus = 'placeholder' | 'generated' | 'blockout' | 'production';
 
@@ -64,6 +79,7 @@ const MODEL_FILES: Record<string, ModelFile> = {
   LDN_Pedestrian_Chef: { url: pedChefUrl, status: 'production' },
 };
 if (passengerUrl) MODEL_FILES.LDN_Character_Passenger = { url: passengerUrl, status: 'generated' };
+for (const kind of DRIVER_KINDS) MODEL_FILES[driverId(kind)] = { url: Object.entries(driverFiles).find(([k]) => k.endsWith(`driver_${kind}.glb`))![1], status: 'generated' };
 
 /** Which Blender model stands for each kind of vehicle, and the paint the game may change for variety. */
 const VEHICLE_MODELS: Record<string, { model: string; tint?: string; colours?: number[] }> = {
@@ -84,6 +100,7 @@ const MODEL_TEXTURES: Record<string, string> = {
   LDN_Character_Rider: riderTextureUrl,
 };
 if (passengerTextureUrl) MODEL_TEXTURES.LDN_Character_Passenger = passengerTextureUrl;
+for (const kind of DRIVER_KINDS) MODEL_TEXTURES[driverId(kind)] = Object.entries(driverFiles).find(([k]) => k.endsWith(`driver_${kind}.jpg`))![1];
 
 /** Which Blender object stands for each gameplay obstacle, where copies of it go, and the paint the game may change for variety. */
 interface ObstacleModel { kit: string; part: string; at?: [number, number, number][]; tint?: string; colours?: number[]; }
@@ -132,7 +149,42 @@ export class AssetManager {
 
   /** Load every model listed in MODEL_FILES. Failures fall back to placeholders. */
   async preload(): Promise<void> {
-    await Promise.all(Object.keys(MODEL_FILES).map(id => this.loadModel(id)));
+    await Promise.all([
+      ...Object.keys(MODEL_FILES).map(id => this.loadModel(id)),
+      // the drivers' pictures too: the vehicles are built straight after this and each needs its driver whole
+      ...DRIVER_KINDS.map(kind => this.loadTexture(driverId(kind)).then(tex => { if (tex) this.driverTextures.set(kind, tex); })),
+    ]);
+  }
+
+  private driverTextures = new Map<string, THREE.Texture>();
+
+  /** The polished-gold matcap for the coin, loaded through an <img> like the other pictures. Null if this build has none. */
+  goldMatcap(): Promise<THREE.Texture | null> {
+    if (!goldMatcapUrl) return Promise.resolve(null);
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        resolve(tex);
+      };
+      img.onerror = () => { this.errors.push('gold matcap failed to load'); resolve(null); };
+      img.src = goldMatcapUrl;
+    });
+  }
+
+  /**
+   * The character who drives this kind of vehicle: a fresh copy of the model with its own skeleton (every vehicle
+   * poses its own driver), and the picture they all share. Cars have no driver of their own and borrow one of the
+   * others, chosen by `seed`. Null when there is no model for it or models are switched off.
+   */
+  driver(kind: string, seed: number): { kind: string; scene: THREE.Object3D; texture: THREE.Texture } | null {
+    if (!this.useModels || !DRIVER_KINDS.length) return null;
+    const who = kind === 'car' ? DRIVER_KINDS[seed % DRIVER_KINDS.length] : kind;
+    const scene = this.models.get(driverId(who)), texture = this.driverTextures.get(who);
+    if (!scene || !texture) return null;
+    return { kind: who, scene: cloneSkinned(scene), texture };
   }
 
   loadModel(id: string): Promise<THREE.Object3D | null> {

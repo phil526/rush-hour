@@ -23,6 +23,9 @@ the game only needs a skinned GLB with ordinary humanoid bone names.
 | `prep_glb.py` | Splits the model into the two files the game loads |
 | `cut_turnaround.py`, `fix_passenger_shoes.py` | Used for the passenger: see below |
 | `input/passenger-*.png`, `generated/passenger_meshy_raw.glb` | The passenger's four turnaround pictures and exactly what Higgsfield returned for her |
+| `input/driver_{taxi,van,bus}-*.png`, `generated/driver_{taxi,van,bus}_meshy_raw.glb` | The same for the three angry drivers (0.11.0) |
+| `pack_glb.py` | Halves a prepared GLB by storing the mesh as small whole numbers (0.11.0) |
+| `make_fists.py` | Closes a model's open hands into fists on the mesh (0.11.0, used for the taxi driver) |
 
 ## The steps
 
@@ -102,6 +105,45 @@ turnaround (sheet 23) and 35 for the model.
    came out right first time, which is the lesson for the rider below.
 
 In the game she is posed by `CyclistView.ridePassenger()` (home screen only).
+
+## The drivers (0.11.0): taxi driver, van driver, bus driver
+
+Philip asked for character models for the angry people hanging out of the
+taxi, the van and the bus, and approved "The three you named, like the
+rider": 111 Higgsfield credits, which is what was spent (2 for each
+turnaround picture, 35 for each model).
+
+1. Each driver was cropped from `art/sheets/rushhour_sheet_18_angry_drivers_bubbles.jpg`
+   and given to Higgsfield's picture model (`gpt_image_2_6`, 16:9, 2k, high
+   quality, 2 credits) with the rider's front view as the style reference
+   and a prompt for a four-view turnaround of the whole figure, standing,
+   arms a little out from the sides, fists clenched, furious face, "no real
+   brand logos, no real transport symbols". Describe the character from the
+   crop, not from memory: a first draft of the bus driver's prompt gave him
+   a moustache he does not have. Results: sheets 24, 25 and 26 in
+   `art/sheets/`. None showed a brand-like mark.
+2. `cut_turnaround.py <sheet.png> input/driver_taxi` (and `_van`, `_bus`).
+3. Higgsfield "Multi-Image to 3D" (Meshy): textured, rigged, 12,000 triangle
+   target, triangles, height 1.7 m, 35 credits, about four minutes.
+   **Do not ask for `pose_mode: "a-pose"`.** The taxi driver was made with
+   it and came back with open hands: the service re-poses the figure and
+   the hands with it. The van and bus drivers were made without it and kept
+   their drawn fists; the skeleton is the same either way.
+4. `python3 prep_glb.py generated/driver_van_meshy_raw.glb ../../assets/models/ldn_character_driver_van 1024 82`
+5. For the taxi driver only: `python3 make_fists.py <prepared.glb> <out.glb>`
+   rolls everything past the knuckles round towards the palm, like a mitten
+   closing (the skeleton has no finger bones, so the game cannot do it).
+6. `python3 pack_glb.py ../../assets/models/ldn_character_driver_van.glb`
+   Result: about 0.44 MB of GLB and 0.15 MB of JPEG each, 12,450 triangles,
+   24 bones.
+
+`pack_glb.py` was also run on the rider (1.55 MB to 0.79 MB) and the
+passenger (1.59 MB to 0.81 MB) with no visible change. It must come last:
+`prep_glb.py` and `make_fists.py` expect the unpacked file.
+
+In the game they are posed by `poseCharacter()` in `src/render/extras.ts`
+(waist up at the window; the legs are shrunk away). Look at them with
+`node scripts/drivers.mjs` from the project folder.
 
 ## A better one next time
 
