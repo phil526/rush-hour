@@ -107,8 +107,7 @@ export class World {
     else this.coins.reset();
     this.player.reset(mode === 'run' ? CFG.speed.start * 0.6 : ATTRACT_SPEED);
     this.bike.reset();
-    // the title screen: the rider holds a skid with the traffic on his tail
-    this.bike.showOff = mode === 'attract';
+    // the title screen: the rider pedals straight down the road with the traffic on his tail
     if (mode === 'attract') this.traffic.addChasers(this.player.s);
     this.score.reset();
     if (mode === 'run') this.events.emit('runStart', {});

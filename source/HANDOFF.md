@@ -6,7 +6,19 @@ Read this first when picking the project up in a new session.
 
 ## Where things stand (28 November 2026)
 
-Version 0.9.0 is built, tested in emulation and published. Philip answered
+Version 0.9.1 is built, tested in emulation and published (Claude link and
+GitHub Pages). 0.9.1 is one fix Philip asked for at 16:05 on 28 November: on
+the home screen the rider now pedals in a straight line towards the camera
+(the 0.9.0 sideways skid, `bike.showOff`, is gone; the menu camera in
+`CameraController` sits almost dead ahead of him). **Open question with
+Philip:** the taxi driver leaning out behind the rider looked to him like a
+passenger on the back of the bike, and he asked "can we make a model for
+that?". A decision card offers: a passenger built with Higgsfield like the
+rider (about 35 credits, needs his yes), a passenger built free in Blender,
+proper Blender models for the drivers, or just moving the taxi. Do not change
+where the rider sits: he said no to that.
+
+0.9.0: Philip answered
 the idea sheets (28 November, 14:12): "i agree with your recommendations"
 (title screen C, logo animation 1, buttons B), then (14:23): "also i want to
 be able to run over a puddle and spalsh pedestians waiting at a bus stop".
@@ -18,8 +30,8 @@ Both are done:
   `src/ui/ui.css` (keyframes `lg-*`), started by the class `play`, which
   `UIManager.playLogo()` sets each time the menu is shown;
   `AudioManager.logoSting()` is its sound.
-- Title screen: `World.reset(seed, 'attract')` sets `bike.showOff` (the held
-  skid) and calls `traffic.addChasers()`; `TrafficManager.follow()` keeps the
+- Title screen: `World.reset(seed, 'attract')` calls `traffic.addChasers()`
+  (0.9.0 also held a skid with `bike.showOff`; removed in 0.9.1); `TrafficManager.follow()` keeps the
   cab, van and bus behind him; the menu camera is in `CameraController`.
 - Buttons: `.btn` and `.tbtn` in `ui.css`, icons in `src/ui/icons.ts`.
 - Bus stops: `ObstacleManager` turns some puddles into the long `gutter`
@@ -91,10 +103,11 @@ Nothing has been confirmed on a real device yet.
 - Art requests for Philip (Claude Doc, 19 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
   (same content as `docs/ART_REQUESTS_PHASE2.md`; keep the two in step)
 - Source: `/mnt/project-files/ldn-rush/` (this folder)
-- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.9.0.html`
+- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.9.1.html`
   (earlier builds are kept beside it)
 - GitHub: Philip asked (28 November, 15:37) to push the game to GitHub. The
-  repository is `phil526/rush-hour` (he creates it; Claude cannot), Pages from
+  repository is `phil526/rush-hour` (he created it at 15:53; pull request 1 with
+  version 0.9.0 was merged at 15:56), Pages from
   `main` / root, giving https://phil526.github.io/rush-hour/ . Layout: the
   Pages build (`node scripts/pages.mjs`, `out/pages/`) at the top, this
   project under `source/`. Keep Pages in step with the artifact link at

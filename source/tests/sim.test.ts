@@ -720,12 +720,18 @@ describe('bus stops and their puddles (0.9.0)', () => {
     expect(b.stop.soaked).toBe(false);
   });
 
-  it('the title screen has the rider in a skid with three vehicles on his tail', () => {
+  it('the title screen has the rider pedalling straight down the road with three vehicles on his tail', () => {
     const w = new World();
     w.reset(7, 'attract');
-    run(w, 2);
-    expect(Math.abs(w.bike.slide)).toBeGreaterThan(0.4);
-    expect(w.bike.footDown).toBeGreaterThan(0.9);
+    const x0 = w.player.x, s0 = w.player.s;
+    let slide = 0, foot = 0, lean = 0;
+    run(w, 2, () => { slide = Math.max(slide, Math.abs(w.bike.slide)); foot = Math.max(foot, w.bike.footDown); lean = Math.max(lean, Math.abs(w.bike.lean)); return EMPTY_INPUT; });
+    expect(slide).toBeLessThan(0.02);                                    // never turned across the road
+    expect(foot).toBeLessThan(0.02);                                     // both feet on the pedals
+    expect(lean).toBeLessThan(0.02);
+    expect(w.bike.pedalling).toBe(true);
+    expect(w.player.x).toBeCloseTo(x0, 5);                               // holding his line
+    expect(w.player.s - s0).toBeGreaterThan(15);
     const pack = w.traffic.vehicles.filter(v => v.chaser);
     expect(pack.map(v => v.kind).sort()).toEqual(['bus', 'taxi', 'van']);
     for (const v of pack) { expect(v.s).toBeLessThan(w.player.s - 3); expect(v.s).toBeGreaterThan(w.player.s - 30); }
@@ -733,7 +739,6 @@ describe('bus stops and their puddles (0.9.0)', () => {
     w.reset(7);
     run(w, 1);
     expect(w.traffic.vehicles.filter(v => v.chaser).length).toBe(0);    // a run starts without them
-    expect(w.bike.showOff).toBe(false);
     expect(Math.abs(w.bike.slide)).toBeLessThan(0.05);
   });
 });
