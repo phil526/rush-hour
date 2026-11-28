@@ -21,6 +21,8 @@ the game only needs a skinned GLB with ordinary humanoid bone names.
 | `paint_views.py` | Flat pictures of the head and back, and the map from texture to 3D points |
 | `paint.py` | Repaints the face, the cap and the backpack on the texture |
 | `prep_glb.py` | Splits the model into the two files the game loads |
+| `cut_turnaround.py`, `fix_passenger_shoes.py` | Used for the passenger: see below |
+| `input/passenger-*.png`, `generated/passenger_meshy_raw.glb` | The passenger's four turnaround pictures and exactly what Higgsfield returned for her |
 
 ## The steps
 
@@ -71,6 +73,35 @@ picture of him.
   stays level and turns). There are no animation clips.
 - `src/render/CyclistView.ts` chooses between the model and the old code-made
   rider (Settings > 3D models, or if the model fails to load).
+
+## The passenger (0.10.0): the rider's little sister
+
+Made the same way on 28 November 2026, after Philip chose "Passenger,
+detailed like the rider", "Draw them with Higgsfield now" and "A, little
+sister". **38.75 credits were spent**: 1.75 for idea sheet 22, 2 for the
+turnaround (sheet 23) and 35 for the model.
+
+1. Idea sheet: Higgsfield picture model `gpt_image_2_6`, 16:9, quality
+   medium, 2k, with `input/rider-front.png` and the design board as style
+   references. Three ideas; Philip picked A.
+2. Turnaround: the same model at quality high, with her figure cut from the
+   idea sheet as the reference: four full-body views in one row (front,
+   three-quarter, side, back), all in A-pose, plain background, no backpack.
+   Each figure is about 600 pixels wide, against 80 for the rider's.
+3. `fix_passenger_shoes.py <in.png> <out.png>` paints out the tick-shaped
+   side marks on her trainers (they looked like a real brand's mark).
+4. `cut_turnaround.py <sheet.png> input/passenger` cuts the row into
+   `input/passenger-front.png`, `-threequarter`, `-side`, `-back` (1024
+   squares, same scale, feet on one line).
+5. Higgsfield "Multi-Image to 3D" (Meshy) with those four pictures:
+   textured, rigged, A-pose, 20,000 triangle target, height 1.3 m. Result:
+   `generated/passenger_meshy_raw.glb` (5.7 MB, 20,831 triangles, 24 bones,
+   the same bone names as the rider).
+6. `python3 prep_glb.py generated/passenger_meshy_raw.glb ../../assets/models/ldn_character_passenger 2048 84`.
+   No repainting: with a large clean turnaround the face, hair and clothes
+   came out right first time, which is the lesson for the rider below.
+
+In the game she is posed by `CyclistView.ridePassenger()` (home screen only).
 
 ## A better one next time
 

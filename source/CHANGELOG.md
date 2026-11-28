@@ -2,6 +2,46 @@
 
 Newest first. Dates are UK dates.
 
+## 0.10.0 (28 November 2026): a little sister on the back of the bike
+
+Philip said (16:06) of the home screen: "there's a character sitting on the
+back of the bike as well... can we make a model for that?" (he had seen the
+taxi driver leaning out behind the rider). He then chose, on decision cards:
+"Passenger, detailed like the rider" (16:12), "Draw them with Higgsfield now"
+(16:30, because ChatGPT had run out of pictures until 10:13 PM) and, from
+three ideas, "A, little sister" (16:35).
+
+- **The passenger.** On the home screen the rider's little sister now rides
+  on the back of his BMX: standing on the back wheel pegs, holding on to the
+  top of his backpack just behind his shoulders, leaning out to one side so
+  her face shows past him, and waving every nine seconds. Afro puffs, yellow
+  puffer jacket, purple leggings, big white trainers.
+- **Home screen only.** She hops off when a run starts (in a run she would
+  stand between the camera and the rider) and is back when you return to the
+  menu. With Settings > 3D models Off nobody rides on the back.
+- **How she was made.** Idea sheet 22 (three ideas) and sheet 23 (her
+  turnaround, four views in A-pose) were drawn with Higgsfield in the rider's
+  style; the turnaround went through the same image-to-3D step as the rider
+  (`tools/rider3d/README.md`). Her face needed no repainting. The tick-shaped
+  marks the picture model drew on her trainers were painted out before the 3D
+  step, because they looked like a real brand's mark; the trainers on idea
+  sheet 22 are blurred in the saved copy for the same reason.
+  **Higgsfield credits spent: 38.75** (1.75 ideas, 2 turnaround, 35 model),
+  all approved by Philip's choices above. Status: generated, not
+  Blender-made, like the rider. Check the Higgsfield licence before selling.
+- **Taxi driver's bubble.** On the home screen the kerb-lane driver's speech
+  bubble now sits over his own cab, so it no longer covers the pair.
+- **Not changed.** Where the rider sits (Philip said no to moving him).
+- **Size.** The single-file game grew from 10.4 MB to 13.7 MB (her model is
+  1.6 MB and her picture 0.9 MB, before encoding). 20,831 more triangles on
+  the home screen only.
+- **Tests.** 43 game tests. Browser checks: 190 (13 new: she is on the
+  back, her picture loaded, feet on the pegs, standing behind him, smaller
+  than him, each hand holding on, face clear of his, the wave, the rider's
+  own hands and feet unchanged, gone in a run, back on the menu, gone with
+  3D models off). Seen in still pictures from the emulated phone and desktop
+  only; not seen moving on a real device.
+
 ## 0.9.1 (28 November 2026): the rider rides straight on the home screen
 
 Philip said (16:05): "fix the home screen. The player's not cycling in a

@@ -33,6 +33,10 @@ export interface RiderPose {
   grips: [THREE.Vector3, THREE.Vector3];
   /** Head turn to the rider's left (radians), nod down, and tilt. */
   headYaw: number; headPitch: number; headRoll: number;
+  /** The whole body tips sideways from the hips by this much (radians, positive = to his left). Used by the passenger. */
+  roll?: number;
+  /** Raise an arm in a wave instead of reaching for its grip: 0 = no, 1 = fully up. Left then right. Used by the passenger. */
+  wave?: [number, number];
 }
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
@@ -195,6 +199,7 @@ export class RiderModel {
       q1.setFromAxisAngle(X, (-lean * 0.55) / share);
       this.turn(k, q1);
     }
+    if (t.roll) this.turn('hips', q1.setFromAxisAngle(Z, t.roll));
     const hi = this.idx.hips;
     this.pos('lThigh', v1).add(this.pos('rThigh', v2)).multiplyScalar(0.5);
     v3.subVectors(t.hip, v1);                                    // how far to move, in rider space
@@ -223,6 +228,19 @@ export class RiderModel {
       this.setRot(foot, q3.clone());
       // arms
       const upper = L ? 'lUpper' : 'rUpper', fore = L ? 'lFore' : 'rFore', hand = L ? 'lHand' : 'rHand';
+      const wave = t.wave ? t.wave[s] : 0;
+      if (wave > 0.001) {
+        // an arm in the air: the hand goes up and out from the shoulder, elbow out to the side, fingers up
+        const up = this.pos(upper, new THREE.Vector3());
+        const len = up.distanceTo(this.pos(fore, v1)) + v1.distanceTo(this.pos(hand, v2));
+        const target = new THREE.Vector3(up.x + sx * len * 0.5, up.y + len * 0.78, up.z - len * 0.12).lerp(t.grips[s], 1 - wave);
+        this.reach(upper, fore, hand, target, new THREE.Vector3(sx * 1, -0.3, 0.2));
+        this.pos(fore, v1); this.pos(hand, v2);
+        v2.sub(v1).normalize();
+        v3.set(sx * 0.1, 1, -0.1).normalize();
+        this.turn(hand, q1.setFromUnitVectors(v2, v3).clone());
+        continue;
+      }
       this.reach(upper, fore, hand, t.grips[s], new THREE.Vector3(sx * 1, -0.7, 0.45));
       // the hand drapes over the grip: fingers forward and down, rather than straight on from the forearm
       this.pos(fore, v1); this.pos(hand, v2);

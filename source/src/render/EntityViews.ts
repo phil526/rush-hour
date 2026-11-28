@@ -226,6 +226,8 @@ export class EntityViews {
       const rig = view.obj.userData.rig as DriverRig | undefined;
       // the title screen's pack: leaning out the whole time, the bubbles coming and going
       if (rig) poseDriver(rig, veh.chaser ? 76 + Math.sin(time * 1.3 + veh.id * 2) * 26 : veh.s - riderS, 125, time, veh.id * 2.3, dt, veh.chaser ? 1.35 : 1.5, veh.chaser ? 0.5 : 1);
+      // on the title screen the kerb-lane driver's bubble sits over his own roof, clear of the rider and his passenger
+      if (rig) rig.bubble.position.x = veh.chaser && veh.lane === 0 ? -0.7 : 1.0;
       nShadow = this.shadow(nShadow, pose.x, pose.z, pose.heading, veh.width * 1.45, veh.length * 1.25);
     }
     for (const [id, view] of this.vehicleViews) if (view.stamp !== stamp) { this.release(view); this.vehicleViews.delete(id); }

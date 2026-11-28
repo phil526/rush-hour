@@ -1,6 +1,6 @@
 # Rush Hour: roadmap
 
-Status as of version 0.9.1 (28 November 2026). The game was renamed Rush Hour
+Status as of version 0.10.0 (28 November 2026). The game was renamed Rush Hour
 in version 0.2.0.
 Done = built and covered by a test. Part = built in a simple form. Not started
 = nothing in the game.
