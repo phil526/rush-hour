@@ -1,0 +1,319 @@
+# Rush Hour: technical architecture
+
+Three.js 0.170, TypeScript 5 (strict), Vite 5. One runtime dependency (three).
+The build is a single self-contained `dist/index.html` (about 760 KB, 210 KB
+gzipped) made with vite-plugin-singlefile.
+
+## The one rule
+
+**The simulation does not know about the screen.** Everything in `src/world`
+is plain TypeScript with no Three.js, DOM or audio, and runs headless in the
+tests. Everything in `src/render`, `src/ui` and `src/audio` only reads the
+simulation state or listens to events. Input is translated into one
+`InputFrame` per step before gameplay sees it.
+
+```
+ InputManager ──InputFrame──▶ World.step(dt) ──state──▶ RoadView, EntityViews, CyclistView, CameraController
+ (keys, swipes, buttons)        │                                   │
+                                └──EventBus──▶ AudioManager, UIManager, Effects, SaveSystem
+                 GameStateManager owns the loop and the menu / playing / paused / game-over states
+```
+
+## Systems (as asked for in the brief)
+
+| System | File | Notes |
+| --- | --- | --- |
+| Game state manager | `core/GameStateManager.ts` | Main loop, state machine, wiring. The only file that knows every system |
+| Input manager | `input/InputManager.ts` | Keyboard, swipes, on-screen buttons. Bindings are data |
+| Player controller | `world/PlayerController.ts` | Lanes, hop, duck, brake, ramps, tricks, knocks |
+| Bicycle controller | `world/BicycleController.ts` | Wheel spin, cranks, steer, lean, pitch, trick rotations, and (0.7.0) `flip`, `superman`, and the skid: `slide` (how far the bike has turned across its path), `skid` (0..1 for smoke, marks and sound), `footDown`, `rearAngle` (the back wheel locks) |
+| Camera controller | `render/CameraController.ts` | Chase view and menu view. Field of view, height and a fine tremble follow speed; extra during a Rush |
+| Procedural road generator | `world/RoadGenerator.ts`, `world/RoadPath.ts` | 40 m pieces, straights and bends, themes, set pieces |
+| Traffic manager | `world/TrafficManager.ts` | Oncoming vehicles in reserved stretches. `shouted` and `bumped` flags per vehicle |
+| Power-up manager | `world/PowerUpManager.ts` | Pickups on the road and the four timed effects. The obstacle manager offers it each clear gap; `World` applies the effects (speed, smashes, shield, magnet reach, score bonus) |
+| Pedestrian manager | `world/PedestrianManager.ts` | People at zebra crossings: wait, walk, leap to a safe spot, shout. Never collide. Own random stream. Emits `pedShout` and `crossing` |
+| Obstacle manager | `world/ObstacleManager.ts`, `world/obstacleDefs.ts` | Row patterns, fairness rules, coin lines |
+| Collision detection | `world/CollisionSystem.ts` | Boxes in track space |
+| Collectable manager | `world/CollectableManager.ts` | Pooled coins |
+| Difficulty manager | `world/DifficultyManager.ts` | Speed, spacing, pattern tier, traffic rate |
+| Score | `world/ScoreSystem.ts` | Score, combo, multiplier |
+| Animation manager | `render/AnimationManager.ts` | Animation states. Drives the placeholder by code today; `bindClips()` is ready for a rigged GLB but has **not been exercised** |
+| Audio manager | `audio/AudioManager.ts` | One method per game event, synthesised placeholders. Music: `setTrack()` takes the MP3's bytes, decodes them after the first touch, finds the first beat and loops a buffer source from there for 64 bars; level by state (menu, run, Quiet), playback 6% faster in a Rush. A 16-step sequencer for the old beat is the fallback |
+| Effects | `render/Effects.ts` | Leaves, particle bursts, and the speed lines (one mesh of 72 streaks, two crossed quads each, additive) |
+| Extras | `render/extras.ts` | **Temporary art in code:** power-up icons (canvas, shared with the HUD), shout bubbles, the angry driver rig (`makeDriver`, `poseDriver`) |
+| Asset manager | `render/AssetManager.ts` | Loads the GLB files; `baked()` turns a model (or one named object in a kit) into a single vertex-coloured geometry; code-made version otherwise |
+| UI manager | `ui/UIManager.ts`, `ui/ui.css` | HUD, menus, hints, touch buttons |
+| Performance manager | `core/PerformanceManager.ts` | Frame timing, automatic resolution |
+| Save and progression | `core/SaveSystem.ts` | Versioned localStorage, guarded |
+| Scripted rider | `world/Bot.ts` | Proves fairness in tests; `?bot` in the browser |
+
+## Coordinates
+
+**Track space** is what gameplay uses: `s` metres along the road, `x` metres
+sideways (negative is left), `y` metres up. Lanes are at x = -2.6, 0, +2.6.
+Obstacles, coins, vehicles and the rider all live in track space, so bends cost
+gameplay nothing.
+
+**World space** is what Three.js draws. `RoadPath.pose(s, x, y)` converts.
+Heading 0 faces -Z; positive heading turns right; forward is
+(sin h, 0, -cos h); an object's `rotation.y` is `-heading`.
+
+The road is a chain of 40 m chunks, each straight or an arc of 115 m radius.
+Seven chunks are kept ahead and one behind. The heading is limited so the
+street never doubles back on itself.
+
+## Road generation and fairness
+
+`ObstacleManager` builds rows from pattern strings such as `LHF`
+(L low, G ground, H overhead, F full block, R ramp, `.` empty), picked by
+difficulty tier. Then it applies the rules: keep a passable lane, keep the
+reserved oncoming lane optional, keep zebra crossings clear, leave landing
+room after ramps, lay coins through the safe lane. `tests/sim.test.ts` checks
+the rules on generated streets and makes the scripted rider ride 6 km on eight
+seeds without a knock.
+
+## Rendering
+
+- Street chunks are built once per (shape, theme, variant) as **two merged
+  meshes** (vertex-coloured and atlas-textured) and reused from a pool.
+- Coins and blob shadows are instanced: one draw call each.
+- Obstacles and vehicles are pooled per type.
+- Leaves and bursts are two point clouds.
+- Textures are painted to canvases at start-up (façade atlas 2048 px, road
+  1024x2048 with a roughness map for the wet look, sky, skyline).
+- Wet road: `MeshStandardMaterial` with a roughness map and a sky environment
+  map. On Low it becomes a plain Lambert material.
+- Fog hides the far end of the street (70 m to 265 m).
+
+Measured in the test browser: 50 to 85 draw calls and 30,000 to 80,000
+triangles per frame. Frame rates in the test browser are meaningless (software
+rendering); **real device frame rates have not been measured.**
+
+## Graphics levels
+
+| Level | Resolution cap | Shadows | Road |
+| --- | --- | --- | --- |
+| Low | 1.0x | Blob only | Simple |
+| Medium (touch default) | 1.5x | Blob only | Wet |
+| High (desktop default) | 2.0x | Real-time sun shadows | Wet |
+
+On Auto the performance manager lowers the render resolution by 0.15 after two
+slow seconds (above 21 ms a frame) and raises it by 0.1 after six fast ones.
+
+## Timing
+
+Variable time step, clamped to 0.1 s and split into sub-steps of at most
+1/60 s. Motion uses exponential smoothing that is independent of frame rate.
+The game pauses itself when the tab is hidden or the window loses focus.
+
+## Assets
+
+`AssetManager` holds a manifest of GLB files. A GLB is parsed with
+`GLTFLoader.parse`. In the single-file build the GLB is inlined as a data URL
+and decoded directly, because the artifact host blocks `fetch()` of data URLs.
+If a model is missing or fails, the code placeholder is used and the error is
+recorded in `assets.errors`.
+
+### Blender models (0.6.0)
+
+Sixteen GLB files (vehicles, pedestrians, street kit, obstacle kit, pickup
+kit, BMX) hold meshes with flat-colour materials and no textures.
+`AssetManager.baked(id, object?, tints?)` walks the model once, writes each
+material's colour into a vertex `color` attribute, merges the primitives into
+one `BufferGeometry` in the object's own coordinates and caches it; it also
+returns the object's origin, which is the joint for a part that moves.
+`tints` replaces the colour of named materials (car paint, van stripe, stall
+awning), each tint cached separately. It returns `null` when
+`assets.useModels` is false or the file did not load, and every caller then
+builds its code-made version, so the two looks share all gameplay code.
+
+Who calls it: `createVehicle` and `createObstacle` (AssetManager),
+`RoadView`'s `layout.prop()` for trees and street furniture (copied into the
+merged mesh of each 40 m street piece, so they cost no draw calls),
+`pedestrians.ts` (five parts per person on the existing rig),
+`EntityViews` (the coin's instanced mesh and the power-up tokens) and
+`GameStateManager.applyBike()` (frame, steering assembly, crank and wheel
+handed to `CyclistView.setBike`). Baked meshes use the game's shared
+vertex-colour materials (`prop`, `paint`).
+
+Cost, measured in the test browser on six scenes: 74 to 93 draw calls and
+140,000 to 190,000 triangles a frame, against 30,000 to 80,000 with the
+code-made art. The single file is 10.4 MB. Real frame rates are unknown.
+
+## Saving
+
+One JSON object under `ldnrush.save.v1`: bests, totals, coin wallet, unlock
+lists (groundwork), settings and key bindings. Loading merges over defaults, so
+new fields can be added without breaking old saves. If storage is unavailable
+the game still runs and Settings says so.
+
+## Tests
+
+| Command | What it covers |
+| --- | --- |
+| `npm test` | 43 tests. 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
+| `npm run e2e` | 176 browser checks: the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
+| `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole nine minutes |
+| `node scripts/pages.mjs && node scripts/pages-check.mjs` | The GitHub Pages build: 9 checks, served from a `/rush-hour/` sub-folder like the real site. It boots, has a manifest and icons, registers its service worker, and starts a run again with the network off |
+| `E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html` | The same checks on the artifact page under a strict content security policy |
+
+## Added in 0.9.0
+
+**GitHub Pages build.** `scripts/pages.mjs` takes `dist/index.html` and writes
+`out/pages/`: the same page with a manifest link, home-screen icon and title
+tags and a service-worker registration added, plus `manifest.webmanifest`
+(full screen, any orientation, relative `start_url` so it works under
+`/rush-hour/`), `sw.js` (network first so a new release arrives at once, the
+saved copy when offline; the cache is named after the version in
+`package.json`, so bump that for every release) and the icons. The icons are
+drawn by `scripts/icon.ts` (`npx tsx scripts/icon.ts`, temporary artwork made
+in code after sheet 15) into `assets/ui/icons/`. The artifact page has none of
+this. The repository holds the built files at its top level, because Pages
+serves the branch root, and this project under `source/`.
+
+**Logo.** `src/ui/logo.ts` returns the logo as one inline SVG. The letter
+outlines are in `src/ui/logoGlyphs.ts`, generated by `tools/art/logo_paths.py`
+(fontTools, from `tools/art/fonts/Bungee-Regular.ttf`, SIL OFL 1.1); nothing
+is loaded at run time and no font is shipped. Each part sits in its own group
+(`lg-skid`, `lg-rush`, `lg-smoke`, `lg-hour`, `lg-wheel`, `lg-burst`,
+`lg-dust`, `lg-london`, `lg-sky`, `lg-glint`) and the entrance is plain CSS
+keyframes in `ui.css`, started by adding the class `play`
+(`UIManager.playLogo()`, on every return to the menu). Without the class, or
+with reduced motion, the finished logo is shown. `src/ui/icons.ts` holds the
+button icons as inline SVG strings.
+
+**Title scene.** `World.reset(seed, 'attract')` now sets
+`BicycleController.showOff`, which holds the brake-skid pose, and calls
+`TrafficManager.addChasers()`: a taxi, a van and a bus flagged `chaser` with a
+fixed distance `back`, kept behind the rider by `TrafficManager.follow()`
+(attract mode returns from `World.step` straight after it, so nothing else
+spawns). The menu camera in `CameraController` sits ahead of the rider and
+looks back. `EntityViews` draws their drivers with smaller shout bubbles.
+
+**Bus stops.** `ObstacleManager` already placed a harmless puddle in some
+gaps; when the gap is long enough and the last stop is far enough back it
+places the long `gutter` puddle in lane 0 instead (no extra random numbers are
+drawn, so existing streets are otherwise unchanged) and remembers its middle.
+`World.placeStops()` passes those to `PedestrianManager.addBusStop(s)`, which
+makes a `BusStop { s, queueS, x, soaked }` and three or four pedestrians in
+the new state `queue`. `PedestrianManager.update()` soaks a stop when the
+player is alive, within the puddle's length, at most 0.15 m off the ground and
+in the left-hand lane: the queue goes to `soaked` (a jump, then shouting) and
+the event `soak { s, x, count, from }` is emitted. `World` scores it
+(`ScoreSystem.addSoak`), and `GameStateManager` throws the water
+(`Effects.water`, an instanced mesh of 64 drops on ballistic arcs), sets
+`slow` (the simulation step is scaled by `CFG.busStops.slowScale` for
+`slowTime` seconds; views and audio keep real time) and calls
+`CameraController.glance(-1, …)`. `EntityViews` draws one shelter per stop
+(`LDN_Kit_Street` / `LDN_Prop_BusStop`, or a code-made stand-in with models
+off).
+
+## Added in 0.8.0
+
+The pedal button is one more held flag in `InputFrame` (`pedal`), bound like
+the others in `InputManager` (action `pedal`, default F, touch button wired by
+the UI through `setPedal`). `PlayerController.sprinting` is true while it is
+held, the brake is not, and no Rush is running; it multiplies the target speed
+by `CFG.speed.pedalFactor` and the acceleration by `pedalAccel`, and a private
+`coasting` flag makes the speed ease back at `coastDecel` afterwards instead
+of at the braking rate. `World` pays `CFG.score.pedalBonus` on the distance
+while sprinting on the ground (`ScoreSystem.update(dt, metres, travelled)`).
+`BicycleController.sprint` (0 to 1) speeds the cranks, and the view uses it to
+stand the rider up and rock the bike in time with the cranks.
+
+## Added in 0.7.0
+
+Skids and flips are pure presentation on top of unchanged rules.
+`PlayerController.launch()` starts the next trick from `CFG.tricks.ramp`
+whenever the launch is off a ramp; each trick carries its own duration
+(`trickDuration`), and a fast drop runs it 2.6 times faster so it completes.
+`BicycleController.update()` derives everything else from the player's state:
+a brake skid while `braking` above 5 m/s, a decaying wag (`kick`) after each
+landing, and a 1.3 radian broadside slide once `alive` is false.
+`CyclistView.update()` turns the bike about its front wheel for `slide`
+(the offset is worked out so the front contact patch stays put), tips it into
+the slide, and turns it about a point 0.78 m up for `flip`. The rider's
+ankle targets are moved for the foot on the road and for the superman, so
+the generated model and the code-made rider both do it.
+`GameStateManager.skidTrail()` lays `Effects.skidMark()` strips (a ring of
+150 quads, one draw call) at the back wheel, puffs smoke and drives
+`AudioManager.setSkid()`.
+
+Pedestrians: `posePedestrian()` now takes the bike's position and turns a
+shouting person towards it; `rig.fury` eases in the lean, the second arm, the
+stamping and the hop, and shows `rig.anger` (one shared canvas texture from
+`makeAngerTexture()`). Sizes are in `LOOKS` in `render/pedestrians.ts`.
+
+## Added in 0.3.0
+
+Events: `pedShout` (the first shout at a crossing, with how many are shouting)
+and `crossing` (the rider has passed a crossing that had people in the road;
+`gaveWay` is true if the brake was held and nobody had shouted).
+
+`PedestrianManager.update(dt, player, path, vehicles)` spawns a group for each
+new zebra chunk and runs a small state machine per person: `wait` on the
+pavement, `walk`, `dodge` (the leap), `stand` (shouting), then `walk` again and
+`done`. Leap targets come from `SAFE`: both kerbs, both gutters and both lane
+lines, filtered so the spot is clear of the bike, of nearby vehicles and of
+anyone else in the group. Because no lane centre passes through a safe spot,
+no collision test is needed and none is made.
+
+`render/pedestrians.ts` builds the eight placeholder characters (one body, one
+leg and two arm geometries each, cached; since 0.6.0 the fallback for the Blender people) and `posePedestrian` animates them
+from the simulation state. `EntityViews` pools them like vehicles. A visible
+pedestrian is 6 draw calls and about 1,500 triangles (2,600 to 3,900 as a Blender model).
+
+`render/CyclistView.ts` was rebuilt. `update()` takes `menu`, `time` and `dt`
+so the head can turn to the start-screen camera. `GeoBuilder.ell()` (an
+ellipsoid with three radii and a rotation) was added for this.
+
+**The 3D rider (0.4.0).** `render/RiderModel.ts` wraps the generated skinned
+model (`assets/models/ldn_character_rider.glb`, 20,768 triangles, 24 bones;
+texture loaded separately by `AssetManager.loadTexture`). It has no clips.
+Each frame `CyclistView.update` fills a `RiderPose` (hip position, forward
+lean, two ankle targets, two wrist targets, head turn) from the same bike and
+animation numbers as before, and `RiderModel.pose` resets the bones to their
+rest pose, leans the pelvis and spine, moves the hips, levels the head, then
+solves each leg and arm as a two-bone chain. The bone matrices are walked by
+hand in the bike's own space, so nothing depends on when Three.js updates
+world matrices. `tests/rider.test.ts` checks the maths on a stand-in skeleton.
+The model replaces the code-made rider once loaded; Settings > 3D models > Off
+(or a load failure) shows the old one, described next.
+
+The code-made head (0.3.1) is `render/riderHead.ts`, five meshes: the skin (one sphere
+whose vertices are pushed out and in by a short list of soft bumps, with
+painted vertex colours), the features, the hair, the cap (its own tilted
+group) and the eyelids shown for a blink. `onFace(x, y)` returns the skin
+surface for placing features; `lock()` makes one tapered curl from three
+points. The code-made rider and bike are about 27,000 triangles in 24 meshes;
+the 3D rider with the bike is about 23,000 in far fewer. A crossing with four
+pedestrians and traffic reaches about 95,000, which is over the 80,000 target
+in `ASSET_MANIFEST.md` and wants watching on a real phone.
+
+`node scripts/rider.mjs` photographs the rider from seven sides;
+`node scripts/modelview.mjs <file.glb>` photographs any GLB on its own.
+
+## Events added in 0.2.0
+
+`powerup`, `powerupEnd`, `smash`, `shieldBreak`, `angry` (a driver within
+34 m ahead, once per vehicle) and `whoosh` (something large just passed). As
+with every other event, the simulation only emits; sound, particles, camera
+jolts and the HUD listen in `GameStateManager.wireEvents`.
+
+Drivers are views only. `EntityViews` adds a rig to every oncoming vehicle and
+to stopped vehicles flagged `angry` by the obstacle manager, and `poseDriver`
+animates it from the distance to the rider. Objects smashed by a Rush leave the
+obstacle view map and tumble for 0.9 s in `EntityViews.flying` before going back
+to the pool.
+
+`node scripts/scene.mjs <scene>` freezes the simulation at a chosen moment
+(rush, fast, pickup, oncoming, stopped, all, smash, crossing) and saves a screenshot,
+which is the quick way to look at any of these.
+
+## Known technical debt
+
+- `AnimationManager.bindClips` is untested until a rigged model exists.
+- No interpolation between sub-steps (not needed with a variable step).
+- Auto quality changes resolution only; it never changes the level.
+- The game does not handle a lost WebGL context.
+- Not a PWA: no manifest or offline cache yet.

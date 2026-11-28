@@ -1,0 +1,626 @@
+// Browser checks for the built game (run `npm run build` first, then `npm run e2e`).
+// Drives the real page with keyboard, mouse and touch and reads game state
+// through the ?test hook. Screenshots go to shots/. Uses software rendering,
+// so frame rates here say nothing about real devices.
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
+
+const file = path.resolve(process.argv[2] || 'dist/index.html');
+const server = http.createServer((req, res) => {
+  // E2E_CSP=1 serves the page under a strict policy like the one a Claude artifact runs in
+  const headers = { 'content-type': 'text/html; charset=utf-8' };
+  if (process.env.E2E_CSP) headers['content-security-policy'] = "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'self'";
+  res.writeHead(200, headers);
+  fs.createReadStream(file).pipe(res);
+}).listen(0);
+const base = `http://localhost:${server.address().port}/`;
+fs.mkdirSync('shots', { recursive: true });
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let passed = 0, failed = 0;
+const errors = [];
+const check = (name, ok, detail = '') => { if (ok) { passed++; console.log('  ok   ' + name); } else { failed++; console.log('  FAIL ' + name + (detail ? '  -> ' + detail : '')); } };
+// ONLY=text runs just the sections whose title contains that text (for re-running what failed)
+const section = title => { const on = !process.env.ONLY || title.toLowerCase().includes(process.env.ONLY.toLowerCase()); if (on) console.log(title); return on; };
+const G = (page, fn, arg) => page.evaluate(fn, arg);
+const state = page => G(page, () => window.__ldn.state);
+const P = page => G(page, () => { const p = window.__ldn.world.player; return { lane: p.lane, y: p.y, grounded: p.grounded, crouching: p.crouching, braking: p.braking, hearts: p.hearts, trick: p.trick, s: p.s, alive: p.alive }; });
+const until = async (page, fn, ms = 6000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch { return false; } };
+const noCollide = page => G(page, () => { window.__ldn.world.collisions.test = () => null; });
+async function open(ctx, query = '') {
+  const page = await ctx.newPage();
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
+  await page.goto(base + '?test&' + query);
+  await until(page, () => window.__ldn && window.__ldn.state !== 'boot' && window.__ldn.frames > 2, 20000);
+  return page;
+}
+
+// ------------------------------------------------------------ desktop
+if (section('Desktop (1280x720, keyboard and mouse)')) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await open(ctx, 'seed=11');
+  check('boots to the main menu', await state(page) === 'menu');
+  check('menu shows logo and Play', await page.locator('.logo').isVisible() && await page.locator('[data-a=play]').isVisible());
+  const assets = await G(page, async () => { const g = window.__ldn; await g.assets.preload(); return { status: [...g.assets.status.entries()], errors: g.assets.errors }; });
+  const want = ['LDN_Vehicle_Bus_DoubleDecker', 'LDN_Vehicle_Taxi_Black', 'LDN_Vehicle_Van_Delivery', 'LDN_Vehicle_Car_Hatchback', 'LDN_Vehicle_BMX', 'LDN_Kit_Street', 'LDN_Kit_Obstacles', 'LDN_Kit_Pickups',
+    ...['Commuter', 'Shopper', 'Tourist', 'Jogger', 'Granny', 'Builder', 'Student', 'Chef'].map(n => 'LDN_Pedestrian_' + n)];
+  check('all 16 Blender GLB files loaded', want.every(w => assets.status.some(([id, st]) => id === w && st === 'production')) && assets.errors.length === 0, JSON.stringify(assets));
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'shots/desktop-menu.png' });
+
+  await page.click('[data-a=how]');
+  check('How to play opens', await page.getByText('Bunny hop, trick in the air').isVisible());
+  await page.screenshot({ path: 'shots/desktop-how.png' });
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  check('Back returns to the menu', await state(page) === 'menu' && await page.locator('[data-a=play]').isVisible());
+
+  await page.click('[data-a=play]');
+  check('Play starts a run', await state(page) === 'playing');
+  await noCollide(page);
+  check('HUD visible with 3 hearts', await page.locator('.hud').isVisible() && (await P(page)).hearts === 3);
+  check('key reminder strip shown on desktop', await page.locator('.keys').isVisible() && !(await page.locator('.touch').isVisible()));
+
+  await page.keyboard.press('ArrowLeft');
+  check('Left arrow moves to the left lane', await until(page, () => window.__ldn.world.player.lane === 0));
+  await page.keyboard.press('KeyD');
+  check('D moves right', await until(page, () => window.__ldn.world.player.lane === 1));
+  await page.keyboard.press('ArrowRight');
+  check('Right arrow moves to the right lane', await until(page, () => window.__ldn.world.player.lane === 2));
+  await page.keyboard.press('KeyA');
+  await until(page, () => window.__ldn.world.player.lane === 1);
+  await page.keyboard.press('Space');
+  check('Space hops', await until(page, () => !window.__ldn.world.player.grounded && window.__ldn.world.player.y > 0.2));
+  await page.keyboard.press('KeyW');
+  check('W in the air starts a trick', await until(page, () => window.__ldn.world.player.trick !== null || window.__ldn.world.score.tricks > 0, 3000));
+  await page.screenshot({ path: 'shots/desktop-air.png' });
+  await until(page, () => window.__ldn.world.player.grounded);
+  await page.keyboard.down('KeyS');
+  check('S ducks', await until(page, () => window.__ldn.world.player.crouching));
+  await page.keyboard.up('KeyS');
+  await page.keyboard.down('ShiftLeft');
+  check('Shift brakes while held', await until(page, () => window.__ldn.world.player.braking));
+  await page.keyboard.up('ShiftLeft');
+  check('brake releases', await until(page, () => !window.__ldn.world.player.braking));
+  await page.keyboard.down('KeyF');
+  check('F pedals faster while held', await until(page, () => { const w = window.__ldn.world; return w.player.sprinting && w.player.speed > w.difficulty.cruiseSpeed(w.score.distance) * 1.15; }, 6000));
+  await page.keyboard.up('KeyF');
+  check('pedalling stops when F is let go', await until(page, () => !window.__ldn.world.player.sprinting));
+  check('key strip names the pedal key', (await page.locator('.keys').textContent()).includes('Pedal'));
+
+  await page.keyboard.press('Escape');
+  check('Esc pauses', await until(page, () => window.__ldn.state === 'paused') && await page.getByText('Paused').isVisible());
+  const s0 = (await P(page)).s; await page.waitForTimeout(500);
+  check('the world stands still while paused', (await P(page)).s === s0);
+  await page.screenshot({ path: 'shots/desktop-pause.png' });
+  await page.keyboard.press('Escape');
+  check('Esc resumes', await until(page, () => window.__ldn.state === 'playing'));
+  await page.click('.pause-btn');
+  check('pause button pauses', await until(page, () => window.__ldn.state === 'paused'));
+
+  // settings: sound, graphics, rebinding
+  await page.click('.screen:not(.hidden) [data-a=settings]');
+  await page.click('[data-set=sound][data-v="0"]');
+  check('sound can be switched off', await G(page, () => window.__ldn.save.data.settings.sound === false && window.__ldn.audio.enabled === false));
+  await page.click('[data-set=quality][data-v=low]');
+  await page.click('[data-set=music][data-v="0"]');
+  check('music can be switched off', await G(page, () => window.__ldn.save.data.settings.music === false && window.__ldn.audio.musicOn === false));
+  await page.click('[data-set=music][data-v="1"]');
+  await page.click('[data-set=speedfx][data-v="0"]');
+  check('speed effects can be switched off', await G(page, () => { const g = window.__ldn; return g.save.data.settings.speedFx === false && g.effects.streaksOn === false && g.camera.tremble === false && document.querySelector('.hud').classList.contains('calm'); }));
+  await page.click('[data-set=speedfx][data-v="1"]');
+  check('graphics level changes', await G(page, () => window.__ldn.renderer.quality === 'low'));
+  await page.click('[data-set=quality][data-v=high]');
+  await page.click('[data-bind=left]');
+  check('rebinding waits for a key', await page.getByText('Press a key…').isVisible());
+  await page.keyboard.press('KeyJ');
+  check('left is rebound to J', await G(page, () => JSON.stringify(window.__ldn.save.data.settings.bindings.left) === '["KeyJ"]'));
+  await page.screenshot({ path: 'shots/desktop-settings.png' });
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  check('Back returns to the pause menu', await state(page) === 'paused' && await page.locator('[data-a=resume]').isVisible());
+  await page.click('[data-a=resume]');
+  await until(page, () => window.__ldn.state === 'playing');
+  await G(page, () => { window.__ldn.world.player.lane = 1; });
+  await page.keyboard.press('KeyJ');
+  check('the new key steers', await until(page, () => window.__ldn.world.player.lane === 0));
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Escape');
+  await page.click('.screen:not(.hidden) [data-a=settings]');
+  await page.click('[data-a=defaults]');
+  check('controls reset to default', await G(page, () => window.__ldn.save.data.settings.bindings.left.includes('ArrowLeft')));
+  await page.click('[data-set=sound][data-v="1"]');
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  await page.click('[data-a=resume]');
+
+  // auto pause when the window loses focus
+  await G(page, () => window.dispatchEvent(new Event('blur')));
+  check('losing focus pauses the game', await state(page) === 'paused');
+  await page.click('[data-a=resume]');
+
+  // three knocks end the run
+  await G(page, () => { const w = window.__ldn.world; w.score.coins = 12; w.player.hurt('test'); w.player.invulnerable = 0; w.player.hurt('test'); });
+  check('knocks remove hearts', (await P(page)).hearts === 1 && await page.locator('.hearts svg.lost').count() === 2);
+  await G(page, () => { window.__ldn.world.player.invulnerable = 0; window.__ldn.world.player.hurt('test'); });
+  check('third knock ends the run', await until(page, () => window.__ldn.state === 'gameover', 15000));
+  check('game over shows score and Ride again', await page.getByText('Wiped out!').isVisible() && await page.getByText('RIDE AGAIN').isVisible());
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'shots/desktop-gameover.png' });
+  const saved = await G(page, () => JSON.parse(localStorage.getItem('ldnrush.save.v1') || 'null'));
+  check('run is saved (runs, coins, best)', !!saved && saved.totals.runs === 1 && saved.wallet >= 12 && saved.wallet === saved.totals.coins && saved.best.distance > 0, JSON.stringify(saved && saved.totals));
+  await page.keyboard.press('Enter');
+  check('Enter restarts with full hearts and zero score', await until(page, () => window.__ldn.state === 'playing') && (await P(page)).hearts === 3 && await G(page, () => window.__ldn.world.score.coins === 0));
+  await page.keyboard.press('Escape');
+  await page.click('.screen:not(.hidden) [data-a=menu]');
+  check('Main menu returns to the menu and shows the best score', await state(page) === 'menu' && await page.locator('.best').getByText('Best').isVisible());
+  await page.reload();
+  await until(page, () => window.__ldn && window.__ldn.state === 'menu');
+  check('best score survives a reload', await G(page, () => window.__ldn.save.data.best.distance > 0));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ phone
+if (section('Phone (390x844 portrait, touch)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await open(ctx, 'seed=11');
+  const cdp = await ctx.newCDPSession(page);
+  const swipe = async (x0, y0, x1, y1) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+    for (let i = 1; i <= 4; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 4, y: y0 + (y1 - y0) * i / 4 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: 'shots/phone-menu.png' });
+  await page.tap('[data-a=play]');
+  check('tapping Play starts a run', await until(page, () => window.__ldn.state === 'playing'));
+  await noCollide(page);
+  await G(page, () => { const e = window.__ev = { jump: 0, crouch: 0, lane: 0, trick: 0 }; const b = window.__ldn.events; b.on('jump', () => e.jump++); b.on('crouch', () => e.crouch++); b.on('laneChange', () => e.lane++); b.on('trick', () => e.trick++); });
+  check('touch buttons shown, key strip hidden', await page.locator('.tbtn.brake').isVisible() && await page.locator('.tbtn.act').isVisible() && !(await page.locator('.keys').isVisible()));
+  check('first-run swipe hint appears', await until(page, () => !!document.querySelector('.hint.lr.on'), 8000));
+  await page.screenshot({ path: 'shots/phone-hint.png' });
+  await swipe(200, 500, 90, 505);
+  check('swipe left changes lane', await until(page, () => window.__ldn.world.player.lane === 0));
+  await page.waitForTimeout(400);
+  check('a long swipe moves one lane only', (await P(page)).lane === 0);
+  await G(page, () => { window.__ldn.world.player.lane = 1; });
+  await swipe(250, 500, 60, 508);
+  await page.waitForTimeout(500);
+  check('a very long swipe from the middle still moves one lane', (await P(page)).lane === 0);
+  await swipe(150, 500, 260, 495);
+  await page.waitForTimeout(400);
+  check('swipe right changes lane', (await P(page)).lane === 1);
+  const ev = () => G(page, () => ({ ...window.__ev }));
+  let e0 = await ev();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 500 }] });
+  for (const [x, y] of [[170, 500], [140, 500], [140, 470], [140, 430]]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
+  let e1 = await ev();
+  check('an L-shaped swipe chains lane change and hop', e1.lane === e0.lane + 1 && e1.jump === e0.jump + 1, JSON.stringify([e0, e1]));
+  check('hint moves on after each move is tried', await until(page, () => !!document.querySelector('.hint.down.on'), 3000));
+  await until(page, () => window.__ldn.world.player.grounded);
+  await G(page, () => { window.__ldn.world.player.lane = 1; });
+  await swipe(200, 560, 205, 450);
+  await page.waitForTimeout(300);
+  check('swipe up hops', (await ev()).jump === e1.jump + 1);
+  await until(page, () => window.__ldn.world.player.grounded);
+  // a long float so the slow test renderer has time to press the button in the air
+  await G(page, () => { const p = window.__ldn.world.player; p.grounded = false; p.y = 3; p.vy = 18; p.tricksThisAir = 0; });
+  check('action button reads TRICK in the air', await until(page, () => document.querySelector('.tbtn.act.air') && document.querySelector('.tbtn.act .l').textContent === 'TRICK', 2000));
+  e0 = await ev();
+  // pressed through a synthetic pointer event: a real tap takes over a second in this slow renderer
+  await G(page, () => document.querySelector('.tbtn.act').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch' })));
+  check('TRICK button does a trick', await until(page, n => window.__ev.trick === n + 1, 3000, e0.trick));
+  await until(page, () => window.__ldn.world.player.grounded);
+  check('action button reads HOP on the ground', await until(page, () => document.querySelector('.tbtn.act .l').textContent === 'HOP', 2000));
+  e0 = await ev();
+  await swipe(200, 450, 204, 560);
+  await page.waitForTimeout(300);
+  check('swipe down ducks', (await ev()).crouch === e0.crouch + 1);
+  await until(page, () => !window.__ldn.world.player.crouching);
+  e0 = await ev();
+  await page.tap('.tbtn.act');
+  await page.waitForTimeout(300);
+  check('HOP button hops from the ground', (await ev()).jump === e0.jump + 1);
+  await until(page, () => window.__ldn.world.player.grounded);
+  const box = await page.locator('.tbtn.brake').boundingBox();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+  check('holding BRAKE slows the bike', await until(page, () => window.__ldn.world.player.braking));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  check('releasing BRAKE lets go', await until(page, () => !window.__ldn.world.player.braking));
+  // the pedal button: hold it to ride faster than the street
+  check('PEDAL button shown above BRAKE', await G(page, () => { const a = document.querySelector('.tbtn.pedal').getBoundingClientRect(), b = document.querySelector('.tbtn.brake').getBoundingClientRect(); return a.width > 60 && a.bottom <= b.top + 4 && Math.abs((a.left + a.right) - (b.left + b.right)) < 4 && a.left >= 0; }));
+  await until(page, () => window.__ldn.world.player.grounded && !window.__ldn.world.player.braking);
+  await page.waitForTimeout(600);
+  const before = await G(page, () => { const w = window.__ldn.world; return { speed: w.player.speed, cruise: w.difficulty.cruiseSpeed(w.score.distance) }; });
+  const pbox = await page.locator('.tbtn.pedal').boundingBox();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pbox.x + pbox.width / 2, y: pbox.y + pbox.height / 2 }] });
+  check('holding PEDAL starts a sprint', await until(page, () => window.__ldn.world.player.sprinting && document.querySelector('.tbtn.pedal.down')));
+  check('the bike goes faster than the street', await until(page, () => { const w = window.__ldn.world; return w.player.speed > w.difficulty.cruiseSpeed(w.score.distance) * 1.2; }, 6000), JSON.stringify(before));
+  check('rider is out of the saddle', await until(page, () => window.__ldn.world.bike.sprint > 0.9, 3000));
+  await page.screenshot({ path: 'shots/phone-pedal.png' });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  check('releasing PEDAL lets go', await until(page, () => !window.__ldn.world.player.sprinting && !document.querySelector('.tbtn.pedal.down')));
+  check('speed eases back to the street', await until(page, () => { const w = window.__ldn.world; return w.player.speed < w.difficulty.cruiseSpeed(w.score.distance) + 0.5; }, 8000));
+  await page.tap('.pause-btn');
+  check('pause button works by touch', await until(page, () => window.__ldn.state === 'paused'));
+  await page.screenshot({ path: 'shots/phone-pause.png' });
+  await page.tap('.screen:not(.hidden) [data-a=settings]');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'shots/phone-settings.png' });
+  await page.tap('.screen:not(.hidden) [data-a=back]');
+  await page.tap('[data-a=resume]');
+  check('resume by touch', await until(page, () => window.__ldn.state === 'playing'));
+  check('no page scroll or zoom', await G(page, () => document.documentElement.scrollTop === 0 && window.innerWidth === 390));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ scripted rider in the real build
+if (section('Scripted rider in the browser (phone and landscape)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await open(ctx, 'seed=22&bot&autostart');
+  for (const [i, wait] of [[1, 9000], [2, 9000], [3, 12000], [4, 12000]]) { await page.waitForTimeout(wait); await page.screenshot({ path: `shots/phone-run-${i}.png` }); }
+  const r = await G(page, () => { const g = window.__ldn; return { s: g.world.player.s, hearts: g.world.player.hearts, coins: g.world.score.coins, err: g.lastError, calls: g.perf.drawCalls, tris: g.perf.triangles, state: g.state }; });
+  check(`rider covers ground with no knocks (${Math.round(r.s)} m, ${r.coins} coins)`, r.s > 150 && r.hearts === 3 && r.state === 'playing', JSON.stringify(r));
+  check('no frame errors', r.err === '', r.err);
+  console.log(`  info draw calls ${r.calls}, triangles ${r.tris}`);
+  await ctx.close();
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page2 = await open(ctx2, 'seed=33&bot&autostart');
+  await page2.waitForTimeout(14000);
+  await page2.screenshot({ path: 'shots/desktop-run.png' });
+  const r2 = await G(page2, () => { const g = window.__ldn; return { s: g.world.player.s, hearts: g.world.player.hearts, err: g.lastError }; });
+  check(`landscape run is healthy (${Math.round(r2.s)} m)`, r2.s > 30 && r2.hearts === 3 && r2.err === '', JSON.stringify(r2));
+  await ctx2.close();
+}
+
+// ------------------------------------------------------------ rush, power-ups and angry drivers
+if (section('Rush, power-ups and angry drivers (phone, scripted rider)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await open(ctx, 'seed=5&bot&autostart');
+  await until(page, () => window.__ldn.state === 'playing');
+  check('the page is called Rush Hour', (await page.title()) === 'Rush Hour', await page.title());
+  await G(page, () => {
+    window.__ev = {};
+    for (const k of ['powerup', 'powerupEnd', 'smash', 'shieldBreak', 'angry', 'whoosh']) { window.__ev[k] = 0; window.__ldn.events.on(k, () => window.__ev[k]++); }
+  });
+  const wall = dist => G(page, d => { const w = window.__ldn.world; for (const lane of [0, 1, 2]) w.obstacles.place('skip', w.player.s + d, lane); }, dist);
+  check('speedometer reads in mph', await until(page, () => /^[1-9]\d* mph$/.test(document.querySelector('.hud-score .mph').textContent)));
+  check('a pickup waits up the road, and the first one is a rush', await G(page, () => { const k = window.__ldn.world.powerups.pickups; return k.length > 0 && k[0].kind === 'rush'; }));
+  check('the pickup is drawn in the street', await until(page, () => window.__ldn.entities.pickupViews.size > 0, 20000));
+
+  const v0 = await G(page, () => window.__ldn.world.player.speed);
+  await G(page, () => window.__ldn.world.powerups.activate('rush'));
+  check('rush shows its timer chip and the screen glow', await until(page, () => !!document.querySelector('.pup.rush.on') && !!document.querySelector('.rushfx.on')));
+  check('rush is clearly faster', await until(page, v => window.__ldn.world.player.speed > v * 1.25, 8000, v0));
+  check('speed lines are showing', await G(page, () => window.__ldn.effects.streaks.visible));
+  await G(page, () => { window.__ldn.world.powerups.time.rush = 4.5; });
+  await wall(22);
+  check('rush smashes through a wall of skips', await until(page, () => window.__ev.smash >= 1, 8000) && (await P(page)).hearts === 3, JSON.stringify(await G(page, () => window.__ev)));
+  await page.screenshot({ path: 'shots/phone-rush.png' });
+  await G(page, () => { window.__ldn.world.powerups.time.rush = 0.3; });
+  check('rush runs out and its chip goes', await until(page, () => !window.__ldn.world.powerups.has('rush') && !document.querySelector('.pup.rush.on') && !document.querySelector('.rushfx.on'), 8000));
+  await page.waitForTimeout(1500);
+
+  await G(page, () => window.__ldn.world.powerups.activate('shield'));
+  check('shield shows a chip and a bubble round the rider', await until(page, () => !!document.querySelector('.pup.shield.on') && window.__ldn.entities.shield.visible));
+  await wall(18);
+  check('the shield takes a knock instead of a heart', await until(page, () => window.__ev.shieldBreak >= 1, 8000) && (await P(page)).hearts === 3);
+  check('the shield is then gone', await until(page, () => !document.querySelector('.pup.shield.on')));
+
+  await G(page, () => { const u = window.__ldn.world.powerups; u.activate('magnet'); u.activate('double'); });
+  check('magnet and double score show chips', await until(page, () => !!document.querySelector('.pup.magnet.on') && !!document.querySelector('.pup.double.on')));
+  check('double score doubles the scoring', await until(page, () => window.__ldn.world.score.bonus === 2));
+  await page.screenshot({ path: 'shots/phone-powerups.png' });
+
+  await G(page, () => { window.__ldn.world.traffic.zones.unshift({ a: 0, b: 1e6 }); });
+  check('an oncoming driver loses their temper', await until(page, () => window.__ev.angry >= 1, 40000));
+  check('the driver leans out of the window with a shout bubble', await until(page, () => {
+    for (const [, view] of window.__ldn.entities.vehicleViews) { const rig = view.obj.userData.rig; if (rig && rig.root.visible && rig.bubble.visible) return true; }
+    for (const [, view] of window.__ldn.entities.obstacleViews) { const rig = view.obj.userData.rig; if (rig && rig.root.visible && rig.bubble.visible) return true; }
+    return false;
+  }, 20000));
+  await page.screenshot({ path: 'shots/phone-angry.png' });
+  check('traffic whooshes past', await until(page, () => window.__ev.whoosh >= 1, 20000));
+  check('still riding, no frame errors', await G(page, () => window.__ldn.lastError === '' && window.__ldn.state === 'playing'), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ the rider's face and the zebra crossings
+if (section('Rider on the start screen, pedestrians on the crossings (phone)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const menu = await open(ctx, 'seed=11');
+  check('on the start screen the rider turns his head to the camera', await until(menu, () => window.__ldn.state === 'menu' && window.__ldn.cyclist.look > 0.8 && window.__ldn.cyclist.head.rotation.y < -0.15, 15000));
+  // the 3D rider (generated from the character sheet) replaces the code-made placeholder once it has loaded
+  check('the 3D rider model loads and is shown', await until(menu, () => window.__ldn.cyclist.modelShown && window.__ldn.cyclist.model.group.visible && !window.__ldn.cyclist.body.visible, 30000), await G(menu, () => window.__ldn.assets.errors.join('; ')));
+  check('its texture loaded', await G(menu, () => { let ok = false; window.__ldn.cyclist.model.group.traverse(o => { if (o.isMesh && o.material.map && o.material.map.image && o.material.map.image.width >= 1024) ok = true; }); return ok; }));
+  // since 0.9.0 he holds a skid on the title screen, so one foot is off its pedal and down towards the road
+  check('his hands are on the grips and a foot is on its pedal', await until(menu, () => {
+    const c = window.__ldn.cyclist, m = c.model, P = c.pose;
+    return ['lHand', 'rHand'].every((k, i) => m.joint(k).distanceTo(P.grips[i]) < 0.02) && ['lFoot', 'rFoot'].some((k, i) => m.joint(k).distanceTo(P.ankles[i]) < 0.02);
+  }, 8000), JSON.stringify(await G(menu, () => { const c = window.__ldn.cyclist, m = c.model, P = c.pose; return ['lHand', 'rHand'].map((k, i) => +m.joint(k).distanceTo(P.grips[i]).toFixed(3)).concat(['lFoot', 'rFoot'].map((k, i) => +m.joint(k).distanceTo(P.ankles[i]).toFixed(3))); })));
+  check('the model turns its head to the camera too', await G(menu, () => window.__ldn.cyclist.pose.headYaw < -0.15));
+  await menu.screenshot({ path: 'shots/phone-menu.png' });
+  // Settings can switch back to the placeholder, which still works (and blinks)
+  await G(menu, () => { window.__ldn.cyclist.useModel = false; });
+  check('with models off the placeholder rider is shown instead', await until(menu, () => window.__ldn.cyclist.body.visible && !window.__ldn.cyclist.model.group.visible, 5000));
+  check('the placeholder blinks', await until(menu, () => window.__ldn.cyclist.lids.visible, 12000));
+  await menu.close();
+
+  const page = await open(ctx, 'seed=11&bot&autostart');
+  await until(page, () => window.__ldn.state === 'playing');
+  check('once riding he faces the road again', await until(page, () => window.__ldn.cyclist.look < 0.2, 15000));
+  await G(page, () => {
+    window.__ev = { pedShout: 0, crossing: 0, leaps: 0, closest: 9 };
+    for (const k of ['pedShout', 'crossing']) window.__ldn.events.on(k, () => window.__ev[k]++);
+    const w = window.__ldn.world, step = w.step.bind(w);
+    w.step = (dt, input) => {
+      step(dt, input);
+      for (const q of w.pedestrians.pedestrians) {
+        if (q.state === 'dodge') window.__ev.leaps++;
+        if (Math.abs(q.s - w.player.s) < 0.9) window.__ev.closest = Math.min(window.__ev.closest, Math.abs(q.x - w.player.x));
+      }
+    };
+  });
+  check('people are waiting at a zebra crossing up the road', await G(page, () => window.__ldn.world.pedestrians.pedestrians.length >= 2));
+  check('they are drawn in the street', await until(page, () => window.__ldn.entities.pedViews.size >= 2, 20000));
+  check('they shout as the bike comes through', await until(page, () => window.__ev.pedShout >= 1, 40000));
+  check('with a speech bubble over their heads', await until(page, () => {
+    for (const [, view] of window.__ldn.entities.pedViews) { const rig = view.obj.userData.rig; if (rig && rig.bubble.visible && rig.pop > 0.5) return true; }
+    return false;
+  }, 10000));
+  await page.screenshot({ path: 'shots/phone-crossing.png' });
+  check('somebody leaps out of the way', await until(page, () => window.__ev.leaps >= 1, 10000));
+  check('the rider gets through and nobody was ridden into', await until(page, () => window.__ev.crossing >= 1, 15000) && await G(page, () => window.__ev.closest > 0.9), JSON.stringify(await G(page, () => window.__ev)));
+  check('still riding, no frame errors', await G(page, () => window.__ldn.lastError === '' && window.__ldn.state === 'playing'), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ the Blender models
+if (section('Blender models in the game (phone, scripted rider)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await open(ctx, 'seed=11&bot&autostart');
+  await until(page, () => window.__ldn.state === 'playing');
+  await noCollide(page);
+  const made = (map) => G(page, (name) => { let n = 0, all = 0; for (const v of window.__ldn.entities[name].values()) { all++; let p = false; v.obj.traverse(o => { if (o.userData.production) p = true; }); if (p) n++; } return { n, all }; }, map);
+  check('the Blender BMX is under the rider', await until(page, () => window.__ldn.cyclist.bikeModelShown, 20000));
+  check('the coins are the Blender coin', await G(page, () => window.__ldn.entities.coinModel && window.__ldn.entities.coins.geometry.attributes.color !== undefined));
+  check('every model part the game asks for exists', await G(page, () => {
+    const a = window.__ldn.assets, miss = [];
+    const need = (id, part) => { const b = a.baked(id, part); if (!b || !b.geometry.attributes.color || b.geometry.attributes.position.count < 12) miss.push(part ?? id); };
+    for (const id of ['LDN_Vehicle_Bus_DoubleDecker', 'LDN_Vehicle_Taxi_Black', 'LDN_Vehicle_Van_Delivery', 'LDN_Vehicle_Car_Hatchback']) need(id);
+    for (const n of ['Commuter', 'Shopper', 'Tourist', 'Jogger', 'Granny', 'Builder', 'Student', 'Chef']) for (const part of ['body', 'leg_l', 'leg_r', 'arm_l', 'arm_r']) need('LDN_Pedestrian_' + n, 'LDN_Pedestrian_' + n + '_' + part);
+    for (const n of ['Tree_Plane', 'Tree_Round', 'Tree_Young', 'Lamp', 'PhoneBox', 'PillarBox', 'Bollard', 'Bin', 'Bench', 'BusStop', 'BikeRack', 'TrafficLight', 'Belisha', 'Planter']) need('LDN_Kit_Street', 'LDN_Prop_' + n);
+    for (const n of ['Cone', 'Barrier', 'Branch', 'Crates', 'Drain', 'Manhole', 'Pothole', 'Scaffold', 'Skip', 'Roadworks', 'Stall', 'Ramp']) need('LDN_Kit_Obstacles', 'LDN_Obstacle_' + n);
+    for (const n of ['Coin', 'Rush', 'Magnet', 'Shield', 'Double']) need('LDN_Kit_Pickups', 'LDN_Pickup_' + n);
+    for (const n of ['frame', 'steer', 'crank', 'wheel']) need('LDN_Vehicle_BMX', 'LDN_Vehicle_BMX_' + n);
+    return miss.length === 0 ? true : (window.__miss = miss.join(', '), false);
+  }), await G(page, () => window.__miss));
+  check('vehicles on the road are Blender models', await until(page, () => { for (const v of window.__ldn.entities.vehicleViews.values()) { let p = false; v.obj.traverse(o => { if (o.userData.production) p = true; }); if (p) return true; } return false; }, 30000));
+  check('obstacles on the road are Blender models', await until(page, () => { for (const v of window.__ldn.entities.obstacleViews.values()) { let p = false; v.obj.traverse(o => { if (o.userData.production) p = true; }); if (p) return true; } return false; }, 30000));
+  check('pedestrians on the crossings are Blender models', await until(page, () => { for (const v of window.__ldn.entities.pedViews.values()) { let p = false; v.obj.traverse(o => { if (o.userData.production) p = true; }); if (p) return true; } return false; }, 60000));
+  check('power-ups are Blender tokens', await until(page, () => { for (const v of window.__ldn.entities.pickupViews.values()) if (v.obj.userData.token) return true; return false; }, 60000));
+  await page.screenshot({ path: 'shots/phone-models.png' });
+  check('no errors with the models on', await G(page, () => window.__ldn.lastError === '' && window.__ldn.assets.errors.length === 0), await G(page, () => window.__ldn.lastError + ' ' + window.__ldn.assets.errors.join('; ')));
+
+  // Settings > 3D models Off: everything falls back to the code-made placeholders and the run carries on
+  await G(page, () => { const g = window.__ldn; g.save.data.settings.models = false; g.applySettings(); });
+  check('with 3D models off the code-made bike and coins come back', await until(page, () => !window.__ldn.cyclist.bikeModelShown && !window.__ldn.entities.coinModel && window.__ldn.assets.baked('LDN_Kit_Street', 'LDN_Prop_Lamp') === null, 5000));
+  const f0 = await G(page, () => window.__ldn.frames);
+  await until(page, () => window.__ldn.world.traffic.vehicles.length > 0, 30000);
+  await page.waitForTimeout(2500);
+  check('and no model is left on the road', (await made('vehicleViews')).n === 0 && (await made('obstacleViews')).n === 0 && (await made('pedViews')).n === 0, JSON.stringify([await made('vehicleViews'), await made('obstacleViews')]));
+  check('the run carries on without errors', await G(page, (f) => window.__ldn.frames > f + 5 && window.__ldn.lastError === '' && window.__ldn.state === 'playing', f0), await G(page, () => window.__ldn.lastError));
+  await page.screenshot({ path: 'shots/phone-models-off.png' });
+  await G(page, () => { const g = window.__ldn; g.save.data.settings.models = true; g.applySettings(); });
+  check('switching them back on restores the Blender bike and coins', await until(page, () => window.__ldn.cyclist.bikeModelShown && window.__ldn.entities.coinModel, 5000));
+  await page.waitForTimeout(1500);
+  check('still no errors', await G(page, () => window.__ldn.lastError === '' && window.__ldn.state === 'playing'), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ skids, ramp tricks, angry people (0.7.0)
+if (section('Skids, ramp tricks and angry people (phone)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await open(ctx, 'seed=11&autostart');
+  await until(page, () => window.__ldn.state === 'playing');
+  await noCollide(page);
+  // keep the road clear and record what the bike does, step by step
+  await G(page, () => {
+    const g = window.__ldn, w = g.world;
+    window.__sk = { slide: 0, flip: 0, sup: 0, land: 0, tricks: [], fails: 0, wasAir: false, t: 0 };
+    g.events.on('trick', e => window.__sk.tricks.push(e.id));
+    g.events.on('trickFail', () => window.__sk.fails++);
+    const step = w.step.bind(w);
+    w.step = (dt, input) => {
+      if (!w.__keep) w.obstacles.active.length = 0;
+      step(dt, w.__brake ? { ...input, brake: true } : input);
+      const k = window.__sk, b = w.bike;
+      k.flip = Math.max(k.flip, Math.abs(g.cyclist.lean.rotation.x));
+      k.sup = Math.max(k.sup, b.superman);
+      if (!w.player.grounded) { k.wasAir = true; k.t = 0; }
+      else if (k.wasAir) { k.t += dt; if (k.t < 0.5) k.land = Math.max(k.land, Math.abs(b.slide)); }
+    };
+  });
+  await page.waitForTimeout(1200);
+  check('riding straight: no skid', await G(page, () => Math.abs(window.__ldn.world.bike.slide) < 0.02 && window.__ldn.audio.skidLevel === 0));
+  await G(page, () => { window.__ldn.world.__brake = true; });
+  check('braking skids the bike sideways with a foot down', await until(page, () => { const b = window.__ldn.world.bike; return Math.abs(b.slide) > 0.4 && b.footDown > 0.9 && b.skid > 0.7; }, 6000));
+  check('the bike on screen is turned and tipped into the skid', await until(page, () => { const r = window.__ldn.cyclist.lean.rotation; return Math.abs(r.y) > 0.38 && Math.abs(r.z) > 0.12; }, 4000));
+  check('the skid squeals and leaves tyre marks', await until(page, () => window.__ldn.audio.skidLevel > 0.5 && window.__ldn.effects.mNext > 2, 6000), await G(page, () => window.__ldn.audio.skidLevel + ' ' + window.__ldn.effects.mNext));
+  await page.screenshot({ path: 'shots/phone-skid.png' });
+  await G(page, () => { window.__ldn.world.__brake = false; });
+  check('letting go straightens the bike and stops the squeal', await until(page, () => Math.abs(window.__ldn.world.bike.slide) < 0.03 && window.__ldn.audio.skidLevel < 0.05, 6000));
+
+  // three ramps in a row: a backflip, a superman and a front flip, with no button pressed
+  for (const [i, id] of ['backflip', 'superman', 'frontflip'].entries()) {
+    await until(page, () => window.__ldn.world.player.grounded && window.__ldn.world.player.y === 0, 8000);
+    await G(page, () => { const w = window.__ldn.world; w.__keep = true; w.obstacles.active.length = 0; w.obstacles.place('ramp', w.player.s + 14, w.player.lane); window.__sk.wasAir = false; window.__sk.land = 0; });
+    check(`ramp ${i + 1}: a ${id} starts by itself`, await until(page, n => window.__ldn.world.player.trick === n, 10000, id), await G(page, () => String(window.__ldn.world.player.trick)));
+    if (id === 'backflip') await page.screenshot({ path: 'shots/phone-flip.png' });
+    check(`ramp ${i + 1}: it is landed for points`, await until(page, n => window.__sk.tricks.length === n + 1 && window.__ldn.world.player.grounded, 10000, i), await G(page, () => JSON.stringify(window.__sk)));
+    await G(page, () => { const w = window.__ldn.world; w.__keep = false; });
+    check(`ramp ${i + 1}: the back wheel skids out on landing`, await until(page, () => window.__sk.land > 0.25, 4000), await G(page, () => String(window.__sk.land)));
+  }
+  const sk = await G(page, () => window.__sk);
+  check('the bike went right over in the flips and the legs went out in the superman', sk.flip > 2.6 && sk.sup > 0.9 && sk.fails === 0 && sk.tricks.join() === 'backflip,superman,frontflip', JSON.stringify(sk));
+
+  // the last life: a broadside skid to a stop, then game over
+  await until(page, () => window.__ldn.world.player.grounded, 5000);
+  await G(page, () => { const p = window.__ldn.world.player; p.hearts = 1; p.invulnerable = 0; p.hurt('test'); });
+  check('losing the last life throws the bike broadside into a long skid', await until(page, () => { const b = window.__ldn.world.bike; return Math.abs(b.slide) > 1.0 && b.skid > 0.5 && window.__ldn.audio.skidLevel > 0.4; }, 5000));
+  await page.screenshot({ path: 'shots/phone-crash-skid.png' });
+  check('it slides to a stop, the squeal ends and the run is over', await until(page, () => window.__ldn.state === 'gameover' && window.__ldn.world.player.speed === 0 && window.__ldn.audio.skidLevel < 0.05, 15000));
+  check('no errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await page.close();
+
+  // people on a crossing: smaller than before, and furious
+  const street = await open(ctx, 'seed=11&bot&autostart');
+  await until(street, () => window.__ldn.state === 'playing');
+  await noCollide(street);
+  const rigs = () => { const out = []; for (const v of window.__ldn.entities.pedViews.values()) out.push(v.obj.userData.rig); return out; };
+  check('people appear at a crossing', await until(street, () => window.__ldn.entities.pedViews.size >= 2, 60000));
+  const sizes = await G(street, () => [...window.__ldn.entities.pedViews.values()].map(v => v.obj.userData.rig.size));
+  check('they are a fifth smaller than in 0.6.0 (no taller than 1.24 times the model)', sizes.length > 0 && sizes.every(z => z <= 1.24 && z >= 1.0), JSON.stringify(sizes));
+  check('they lose their temper: both arms up, a temper mark and a bubble', await until(street, () => { for (const v of window.__ldn.entities.pedViews.values()) { const r = v.obj.userData.rig; if (r.fury > 0.8 && r.anger.visible && r.bubble.visible && r.arms[0].rotation.x > 1 && r.arms[1].rotation.x > 1.8) return true; } return false; }, 60000));
+  await street.screenshot({ path: 'shots/phone-angry-people.png' });
+  check('and they turn to face the bike wherever it is', await G(street, () => {
+    const g = window.__ldn, p = g.world.player;
+    for (const q of g.world.pedestrians.pedestrians) {
+      const v = g.entities.pedViews.get(q.id); if (!v || !q.shouting) continue;
+      const r = v.obj.userData.rig, want = Math.atan2(-(p.x - q.x), p.s - q.s);
+      let d = want - r.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+      if (Math.abs(d) < 0.5) return true;
+    }
+    return false;
+  }));
+  check('still riding, no errors', await G(street, () => window.__ldn.lastError === '' && window.__ldn.state === 'playing'), await G(street, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ the music
+if (section('Music (the recorded track)')) {
+  const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  const page = await open(ctx, 'seed=11&quality=low');
+  const A = () => G(page, () => { const a = window.__ldn.audio; return { state: a.trackState, playing: a.trackPlaying, level: a.trackLevel, start: a.loopStart, end: a.loopEnd, starts: a.trackStarts, beat: a.music ? a.music.gain.value : -1 }; });
+  check('the track is bundled and waits for the first touch', await until(page, () => window.__ldn.audio.trackState === 'waiting', 10000), JSON.stringify(await A()));
+  await page.click('[data-a=play]');
+  await until(page, () => window.__ldn.state === 'playing');
+  await noCollide(page);
+  check('it decodes after the first touch', await until(page, () => window.__ldn.audio.trackState === 'ready', 30000), JSON.stringify(await A()));
+  let a = await A();
+  check('it loops after 64 bars, from just before the first beat', Math.abs((a.end - a.start) - 64 * 4 * 60 / 140) < 0.001 && a.start >= 0 && a.start < 0.15, JSON.stringify(a));
+  check('it plays at full level in a run', await until(page, () => window.__ldn.audio.trackPlaying && window.__ldn.audio.trackLevel > 0.28, 15000), JSON.stringify(await A()));
+  check('the placeholder beat is silent while it plays', await until(page, () => window.__ldn.audio.music.gain.value < 0.02, 5000), JSON.stringify(await A()));
+  // Settings: Quiet, Off, On
+  await page.keyboard.press('Escape');
+  await page.click('.screen:not(.hidden) [data-a=settings]');
+  await page.click('[data-set=music][data-v=q]');
+  check('Music has a Quiet setting', await G(page, () => { const g = window.__ldn; return g.save.data.settings.music === true && g.save.data.settings.musicQuiet === true && g.audio.musicQuiet === true; }));
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  await page.click('[data-a=resume]');
+  check('Quiet plays it at under half level', await until(page, () => { const l = window.__ldn.audio.trackLevel; return l > 0.1 && l < 0.17; }, 15000), JSON.stringify(await A()));
+  await page.keyboard.press('Escape');
+  await page.click('.screen:not(.hidden) [data-a=settings]');
+  await page.click('[data-set=music][data-v="0"]');
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  await page.click('[data-a=resume]');
+  check('Music Off fades it out and stops it', await until(page, () => !window.__ldn.audio.trackPlaying && window.__ldn.audio.trackLevel < 0.02, 15000), JSON.stringify(await A()));
+  await page.keyboard.press('Escape');
+  await page.click('.screen:not(.hidden) [data-a=settings]');
+  await page.click('[data-set=music][data-v="1"]');
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  await page.click('.screen:not(.hidden) [data-a=menu]');
+  check('back on, it plays quietly on the menu', await until(page, () => { const au = window.__ldn.audio, l = au.trackLevel; return window.__ldn.state === 'menu' && au.trackPlaying && au.trackStarts === 2 && l > 0.13 && l < 0.21; }, 15000), JSON.stringify(await A()));
+  check('no frame errors with the music on', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------ 0.9.0: title screen, arcade buttons, bus stop splash
+if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const page = await open(ctx, 'seed=11');
+  check('the logo is the drawn one: Rush Hour with a wheel for the O, and its entrance plays', await G(page, () => {
+    const svg = document.querySelector('.logo svg.logo-svg');
+    return !!svg && svg.classList.contains('play') && svg.getAttribute('aria-label') === 'Rush Hour, London' && !!svg.querySelector('.lg-wheel circle') && !!svg.querySelector('.lg-rush path') && !!svg.querySelector('.lg-hour path') && !!svg.querySelector('.lg-london path') && svg.querySelectorAll('.lg-skid path').length === 2;
+  }));
+  check('the logo sits in the top part of the screen, above the buttons', await G(page, () => { const l = document.querySelector('.logo').getBoundingClientRect(), b = document.querySelector('[data-a=play]').getBoundingClientRect(); return l.width > 250 && l.top >= 0 && l.bottom < innerHeight * 0.45 && l.bottom < b.top && l.left >= 0 && l.right <= innerWidth; }), JSON.stringify(await G(page, () => { const l = document.querySelector('.logo').getBoundingClientRect(); return [l.top, l.bottom, l.left, l.right]; })));
+  check('the entrance animation runs and finishes', await until(page, () => { const a = document.querySelector('.logo-svg').getAnimations({ subtree: true }); return a.length >= 6; }, 4000) && await until(page, () => getComputedStyle(document.querySelector('.lg-london')).opacity === '1' && getComputedStyle(document.querySelector('.lg-hour')).opacity === '1', 8000));
+  check('behind it the rider holds a skid with a foot down', await until(page, () => { const b = window.__ldn.world.bike; return b.showOff && Math.abs(b.slide) > 0.4 && b.footDown > 0.9; }, 8000));
+  check('a taxi, a van and a bus are on his tail', await G(page, () => { const w = window.__ldn.world, pack = w.traffic.vehicles.filter(v => v.chaser); return pack.map(v => v.kind).sort().join() === 'bus,taxi,van' && pack.every(v => v.s < w.player.s - 3 && v.s > w.player.s - 30); }));
+  check('all three are drawn', await until(page, () => { const g = window.__ldn, ids = g.world.traffic.vehicles.filter(v => v.chaser).map(v => v.id); return ids.length === 3 && ids.every(id => g.entities.vehicleViews.has(id)); }, 5000));
+  check('PLAY is a big slanted yellow arcade button', await G(page, () => {
+    const b = document.querySelector('[data-a=play]'), cs = getComputedStyle(b), r = b.getBoundingClientRect();
+    const m = new DOMMatrix(cs.transform);
+    return b.classList.contains('primary') && cs.backgroundImage.includes('gradient') && Math.abs(m.c) > 0.1 && r.height >= 66 && parseFloat(cs.fontSize) >= 30 && !!b.querySelector('svg') && b.textContent.trim() === 'PLAY';
+  }), JSON.stringify(await G(page, () => { const b = document.querySelector('[data-a=play]'), cs = getComputedStyle(b); return [cs.transform, cs.fontSize, b.getBoundingClientRect().height]; })));
+  check('How to play and Settings are arcade buttons with icons, on screen', await G(page, () => ['how', 'settings'].every(a => { const b = document.querySelector(`.screen.menu [data-a=${a}]`); if (!b) return false; const r = b.getBoundingClientRect(); return b.classList.contains('btn') && !!b.querySelector('svg') && r.width > 120 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && getComputedStyle(b).backgroundImage.includes('gradient'); })));
+  check('the coin wallet is shown', await G(page, () => { const n = document.querySelector('.menu-top .wallet .n'); return !!n && /^\d[\d,]*$/.test(n.textContent.trim()) && n.getBoundingClientRect().width > 0; }));
+  await page.screenshot({ path: 'shots/phone-title.png' });
+
+  await page.tap('[data-a=play]');
+  check('Play starts a run', await until(page, () => window.__ldn.state === 'playing'));
+  await noCollide(page);
+  check('the chasing traffic is gone and the bike rides straight', await until(page, () => { const w = window.__ldn.world; return !w.traffic.vehicles.some(v => v.chaser) && !w.bike.showOff && Math.abs(w.bike.slide) < 0.2 && w.bike.footDown < 0.3; }, 8000));
+  check('PEDAL, BRAKE and HOP are round yellow buttons with icons', await G(page, () => ['.tbtn.pedal', '.tbtn.brake', '.tbtn.act'].every(q => { const b = document.querySelector(q); if (!b) return false; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return !!b.querySelector('svg') && Math.abs(r.width - r.height) < 3 && r.width >= 70 && parseFloat(cs.borderTopLeftRadius) >= r.width / 2 - 1 && cs.backgroundImage.includes('gradient'); })), JSON.stringify(await G(page, () => ['.tbtn.pedal', '.tbtn.brake', '.tbtn.act'].map(q => { const b = document.querySelector(q); if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return [r.width, r.height, cs.borderTopLeftRadius, !!b.querySelector('svg')]; }))));
+  check('the pause button is yellow too', await G(page, () => getComputedStyle(document.querySelector('.pause-btn')).backgroundImage.includes('gradient')));
+
+  // a bus stop, built by hand 45 m up the road: a long puddle in the left-hand gutter and three people waiting
+  await G(page, () => {
+    const w = window.__ldn.world, B = 9;
+    window.__ev = { soak: 0, people: 0, popup: '', slow: 0, drops: false, peak: 0, angry: 0 };
+    w.events.on('soak', e => { window.__ev.soak++; window.__ev.people += e.count; });
+    w.events.on('popup', e => { if (e.text.startsWith('Soaked')) window.__ev.popup = e.text; });
+    const s = w.player.s + 45;
+    w.obstacles.place('gutter', s - B / 2, 0);
+    window.__stop = w.pedestrians.addBusStop(s, 3);
+    window.__before = w.score.score;
+    const step = w.player.step.bind(w.player);
+    w.player.step = (dt, i, c) => { if (!window.__stop.soaked) { w.player.lane = 0; i = { ...i, jump: false, left: false, right: false }; } step(dt, i, c); };
+    const st = w.step.bind(w);
+    w.step = (dt, i) => { st(dt, i); if (window.__stop.soaked) { window.__ev.slow = Math.max(window.__ev.slow, window.__ldn.slow); if (window.__ldn.effects.drops.visible) window.__ev.drops = true; const q = w.pedestrians.pedestrians.filter(p => p.stop === window.__stop.id); for (const p of q) window.__ev.peak = Math.max(window.__ev.peak, p.y); window.__ev.angry = Math.max(window.__ev.angry, q.filter(p => p.state === 'soaked' && p.shouting).length); } };
+  });
+  check('a bus shelter and its queue are drawn on the left-hand pavement', await until(page, () => { const g = window.__ldn, v = g.entities.stopViews.get(window.__stop.id); const q = g.world.pedestrians.pedestrians.filter(p => p.stop === window.__stop.id); return !!v && v.obj.visible && !!v.obj.parent && q.length === 3 && q.every(p => p.state === 'queue' && p.x < -4.5); }, 6000));
+  check('riding through the puddle soaks all three', await until(page, () => window.__stop.soaked && window.__ev.soak === 1 && window.__ev.people === 3, 20000), JSON.stringify(await G(page, () => window.__ev)));
+  check('it scores 60 points each and says so', await until(page, () => { const w = window.__ldn.world; return w.score.soaked === 3 && w.score.score - window.__before >= 180 && window.__ev.popup.startsWith('Soaked 3!'); }, 3000), JSON.stringify(await G(page, () => window.__ev)));
+  check('the queue jumps and shouts at the rider', await until(page, () => window.__ev.angry === 3 && window.__ev.peak > 0.5, 6000), JSON.stringify(await G(page, () => window.__ev)));
+  await page.screenshot({ path: 'shots/phone-soak.png' });
+  check('time slows for a beat and a sheet of water flies', await until(page, () => window.__ev.slow > 0.2 && window.__ev.drops, 3000), JSON.stringify(await G(page, () => window.__ev)));
+  check('then the game is back at full speed, with all three hearts', await until(page, () => window.__ldn.slow <= 0 && window.__ldn.world.player.hearts === 3 && window.__ldn.state === 'playing', 6000));
+  check('only once: the same queue is not soaked again', await G(page, () => window.__ev.soak === 1));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+
+  // back to the title screen: the logo plays again and the traffic is back on his tail
+  await page.tap('.pause-btn');
+  await until(page, () => window.__ldn.state === 'paused');
+  check('the pause menu uses the arcade buttons', await G(page, () => { const b = document.querySelector('[data-a=resume]'); return b.classList.contains('btn') && !!b.querySelector('svg') && getComputedStyle(b).backgroundImage.includes('gradient'); }));
+  await page.screenshot({ path: 'shots/phone-pause.png' });
+  await page.tap('.screen:not(.hidden) [data-a=menu]');
+  check('back on the title screen the pack is chasing again', await until(page, () => { const w = window.__ldn.world; return window.__ldn.state === 'menu' && w.traffic.vehicles.filter(v => v.chaser).length === 3 && w.bike.showOff; }, 8000));
+  await ctx.close();
+}
+
+if (section('Title screen (desktop 1280x720)')) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await open(ctx, 'seed=11');
+  check('logo, PLAY, How to play and Settings all fit without overlapping', await G(page, () => {
+    const r = q => document.querySelector(q).getBoundingClientRect();
+    const l = r('.logo'), a = r('.screen.menu [data-a=play]'), b = r('.screen.menu [data-a=how]'), c = r('.screen.menu [data-a=settings]');
+    return l.top >= 0 && l.bottom <= a.top + 2 && a.bottom <= Math.min(b.top, c.top) + 2 && Math.max(b.bottom, c.bottom) <= innerHeight;
+  }));
+  await page.screenshot({ path: 'shots/desktop-title.png' });
+  await page.click('.screen.menu [data-a=how]');
+  check('How to play explains the bus stop puddle', await page.getByText('means a bus stop').isVisible());
+  await ctx.close();
+}
+
+check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
+console.log(`\n${passed} passed, ${failed} failed`);
+await browser.close(); server.close();
+process.exit(failed ? 1 : 0);

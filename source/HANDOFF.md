@@ -1,0 +1,342 @@
+# Rush Hour: handoff
+
+> **Name.** The game is called **Rush Hour** (renamed from the working title LDN Rush on 28 November 2026). The project folder (`ldn-rush`), the save key (`ldnrush.save.v1`) and the `LDN_` asset prefix keep the old code name so nothing already saved or exported breaks.
+
+Read this first when picking the project up in a new session.
+
+## Where things stand (28 November 2026)
+
+Version 0.9.0 is built, tested in emulation and published. Philip answered
+the idea sheets (28 November, 14:12): "i agree with your recommendations"
+(title screen C, logo animation 1, buttons B), then (14:23): "also i want to
+be able to run over a puddle and spalsh pedestians waiting at a bus stop".
+Both are done:
+
+- Logo: `src/ui/logo.ts` builds it as an SVG from `src/ui/logoGlyphs.ts`
+  (made by `tools/art/logo_paths.py` from the Bungee font, OFL, in
+  `tools/art/fonts/`; run it with `.venv/bin/python`). The entrance is CSS in
+  `src/ui/ui.css` (keyframes `lg-*`), started by the class `play`, which
+  `UIManager.playLogo()` sets each time the menu is shown;
+  `AudioManager.logoSting()` is its sound.
+- Title screen: `World.reset(seed, 'attract')` sets `bike.showOff` (the held
+  skid) and calls `traffic.addChasers()`; `TrafficManager.follow()` keeps the
+  cab, van and bus behind him; the menu camera is in `CameraController`.
+- Buttons: `.btn` and `.tbtn` in `ui.css`, icons in `src/ui/icons.ts`.
+- Bus stops: `ObstacleManager` turns some puddles into the long `gutter`
+  puddle and hands their positions to `World.placeStops()`, which calls
+  `PedestrianManager.addBusStop()`. The soak is triggered in
+  `PedestrianManager.update()` when the bike is on the ground inside the
+  puddle in the left-hand lane; it emits `soak`, which `World` scores
+  (`ScoreSystem.addSoak`) and `GameStateManager` turns into water
+  (`Effects.water`), slow motion (`slow`) and a camera glance. Tuning is
+  `CFG.busStops`.
+
+He has not seen any of this move yet. Nothing is waiting on a choice from him
+for 0.9.0.
+
+0.8.0 before that: Philip asked
+(28 November, 14:01): "i also want a button to peddle faster". Done: hold
+PEDAL (touch, above BRAKE) or F to ride 30% faster with the rider out of the
+saddle and half as many points again for the distance (`CFG.speed.pedalFactor`,
+`pedalAccel`, `coastDecel`, `CFG.score.pedalBonus`; `PlayerController.sprinting`,
+`BicycleController.sprint`). A minute earlier (13:59) he asked: "i want a better
+title screen an animated logo and different buttons create some ideas in
+chatgpt for me". Done as ideas only: sheets 19 (title screens A to D), 20
+(logo animations 1 to 3) and 21 (button styles A to D) in `art/sheets/`.
+He picked C, 1 and B (built in 0.9.0, above).
+
+0.7.0 before that: Philip asked
+(28 November, 13:23): "i want the npcs to be a bit smaller, i want them to
+shout angrily at the player, and i also want some more animations for the
+player like skidding, doing a flip or a trick when jumping of a ramp, and
+skidding when landing or losing every life". Done, all in code: pedestrians
+a fifth smaller and visibly furious, a brake skid with a foot down, a landing
+skid, an automatic backflip, superman or front flip off every ramp, and a
+broadside slide when the last life goes. He has not seen any of it move yet.
+
+0.6.0 before that: Philip asked
+(28 November): "create all the assets in chat gpt and use blender to render
+3D assets and put them in the game including all the people cars and trees".
+Done: thirteen art sheets were made in his ChatGPT chat (`art/sheets/`), and
+sixteen GLB files were built in Blender by script (`tools/blender/`) and put
+in the game: four vehicles, eight pedestrians, three trees, eleven pieces of
+street furniture, twelve obstacles, the coin, four power-up tokens and the
+BMX. No credits were spent. **Philip has not seen or approved the models
+yet**, and they are scripted approximations of the sheets, not sculpted
+copies. Still code-made: road, buildings, bridge, sky, skyline, drivers,
+shout bubbles, logo, HUD, sound effects. Read BLENDER_PIPELINE.md before
+touching a model.
+
+0.5.0 before that added the music: Philip asked for Higgsfield to generate it (28 November; **17.44
+credits spent** on one track from ElevenLabs Music v2.5).
+The file is `assets/audio/ldn_music_camden_theme.mp3`; `AudioManager` loops
+it on a bar line and keeps the old synthesised beat only as a fallback.
+Nobody has listened to it in the game yet. 0.4.0 before that changed
+the rider: he is now a real 3D model generated from the ChatGPT character
+sheet with Higgsfield (Philip approved it on 28 November; **35 credits spent,
+ask again before spending more**), with his face, cap and backpack flag
+repainted on the texture, posed on the bike by IK. Read
+`tools/rider3d/README.md` before touching him. The story so far: 0.3.0 gave
+the code-made rider a face and put people on the zebra crossings; Philip was
+not happy with that rider ("the hair is not done properly and the face doesn't
+look right. Refer back to the ChatGPT images"); 0.3.1 rebuilt the head in code
+against the sheet; 0.4.0 replaced him with the generated model. **Any further
+work on the rider must be checked side by side with
+`art/reference/ldnrush_concept_04_design_board.jpg`.** 0.2.0 before that added speed, power-ups, angry drivers and the name
+Rush Hour. Phase 1 of the roadmap is complete, parts of Phase 2 are in, and
+power-ups were brought forward from Phase 4.
+Nothing has been confirmed on a real device yet.
+
+- Playable link: https://claude.ai/artifact/JzXtGSkcsXtuN8B3dmoaoW
+- Art requests for Philip (Claude Doc, 19 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
+  (same content as `docs/ART_REQUESTS_PHASE2.md`; keep the two in step)
+- Source: `/mnt/project-files/ldn-rush/` (this folder)
+- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.9.0.html`
+  (earlier builds are kept beside it)
+- GitHub: Philip asked (28 November, 15:37) to push the game to GitHub. The
+  repository is `phil526/rush-hour` (he creates it; Claude cannot), Pages from
+  `main` / root, giving https://phil526.github.io/rush-hour/ . Layout: the
+  Pages build (`node scripts/pages.mjs`, `out/pages/`) at the top, this
+  project under `source/`. Keep Pages in step with the artifact link at
+  every release.
+
+## How the work is divided
+
+Claude builds the game. ChatGPT does art direction and concept art (Philip
+runs the prompts). Blender is for production 3D assets, exported as GLB.
+When art is needed, write a ready-to-use ChatGPT prompt and a Blender
+specification, and use a clearly marked placeholder meanwhile.
+
+## Rules from the brief that are easy to forget
+
+- UK English everywhere.
+- Mark temporary assets as temporary.
+- Never say something was tested unless it was. Say how.
+- Keep the game playable at every milestone.
+- No unnecessary dependencies. Do not rewrite working systems.
+- Keep all ten documents current in the same change as the work.
+- Ask Philip only when a decision is material; otherwise decide and say so.
+- Never spend Higgsfield credits without asking Philip first.
+
+## Getting going
+
+```bash
+cd /mnt/project-files/ldn-rush      # copy to local disk first; do not run npm on the mount
+npm install
+npm test                            # 38 tests
+npm run build                       # dist/index.html
+npm run e2e                         # 151 browser checks, about 9 minutes (set CHROMIUM_PATH if Playwright cannot find a browser)
+```
+
+To publish: `npm run build`, then
+`node scripts/artifact.mjs out/ldn-rush-artifact.html`, then publish that file
+to the artifact link above (pass the link as the artifact to update, so the
+address stays the same). Check the page first with
+`E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html`.
+
+Screenshots: `node scripts/shot.mjs <name> "<query>" <width> <height> <waitMs>`
+writes `shots/<name>.png`, for example
+`node scripts/shot.mjs run "seed=22&bot&autostart" 390 844 15000`.
+For one particular moment use `node scripts/scene.mjs <scene> [width] [height]`
+(rush, fast, pickup, oncoming, oncomingFar, stopped, all, smash, crossing, crossingFar, and since 0.7.0 brakeSkid, flip, superman, landSkid, crashSkid, angry, since 0.8.0 pedal, and since 0.9.0 busStop, soak0, soak and soak2 (use `WAIT=200000`, and `HOLD=1 SETTLE=500` on soak0 to catch the water in the air); the first crossing is 290 m in, so give `angry` and the crossing scenes `WAIT=160000`): it lets the scripted rider
+play until the moment arrives, freezes the game and writes
+`shots/scene-<scene>.png`. Run two or three at a time at most; more and they
+time out. `node scripts/rider.mjs` photographs the rider from seven sides (`MODELS=0` for the old code-made rider, `POSE=crouch|stand|tuck|crash` to hold a pose)
+(`shots/rider-sheet.png`), which is the way to check any change to his model.
+
+Blender: there is no Blender application in the cloud container, but
+`python3 -m venv .venv && .venv/bin/pip install bpy` gives Blender 5.3 as a
+Python module, and every script in `tools/blender/` runs with it
+(`.venv/bin/python tools/blender/make_street.py --render`). Renders use
+Cycles on the processor, about five seconds each.
+
+ChatGPT: Philip's chat "Endless Runner Games" can only be reached through
+his own Chrome (the Claude in Chrome tools). Pictures cannot be downloaded
+from there, so a sheet is saved by showing the picture full-width on the page
+and taking a screenshot (two for a 3:1 picture, joined with
+`tools/art/stitch.py`). One picture takes about a minute. Send one prompt at
+a time, as a single paragraph.
+
+## How the code is organised
+
+`TECHNICAL_ARCHITECTURE.md` has the full picture. The short version:
+
+- `src/world` is the game, with no graphics. Change rules here and run
+  `npm test`.
+- `src/render` draws it. `src/ui` is the HUD and menus. `src/audio` is sound.
+- `src/core/GameStateManager.ts` is the loop and the only file that touches
+  everything.
+- `src/core/config.ts` holds every tuning number.
+- Gameplay works in track space (`s` along the road, `x` across, `y` up).
+
+## Things that will catch you out
+
+- The test browser renders in software at about 10 frames a second. A tap can
+  take over a second to arrive. Test moves by counting events, not by polling
+  whether the rider is in the air (see `scripts/e2e.mjs`).
+- The trick event fires when a trick **finishes**, 0.44 s after it starts.
+- One swipe is one move. Carrying on in the same direction does not repeat it;
+  turning the finger chains a second move.
+- A Blender model reaches the game through `AssetManager.baked(id, object,
+  tints)`: one geometry with the materials' colours as vertex colours, or
+  `null` when models are off or the file failed. Every caller keeps its
+  code-made version for the `null` case, so never delete those.
+- Model materials must be flat colours with no texture. Three material names
+  are recoloured by the game: `LDN_MAT_CarPaint`, `LDN_MAT_VanStripe`,
+  `LDN_MAT_Awning`.
+- Pedestrian files hold five objects (body, two legs, two arms) whose origins
+  are the hip and shoulder joints; the BMX holds four (frame, steer, crank,
+  wheel). Moving an origin in Blender moves the joint in the game.
+- Switching Settings > 3D models rebuilds the street, the pools, the coins
+  and the bike (`applySettings` in `GameStateManager.ts`).
+- The windows the drivers lean out of are placed by the `WINDOW_MODEL` table
+  in `src/render/extras.ts`; change it if a vehicle's cab moves.
+- Skids, flips and the superman change nothing in the rules: they are
+  numbers on `BicycleController` (`slide`, `skid`, `footDown`, `flip`,
+  `superman`) that the view reads. Ramp tricks start in
+  `PlayerController.launch()`; the list is `CFG.tricks.ramp`.
+- The size of the people is `LOOKS[type].size` in `render/pedestrians.ts`
+  (1.0 to 1.24). Philip asked for "a bit smaller" once; they were cut by a
+  fifth.
+- Stopped vehicles are obstacles that reuse the traffic meshes
+  (`AssetManager.createObstacle`). Those flagged `angry` are wrapped in a group
+  with a driver rig by `EntityViews.makeStopped`.
+- A knock slows the bike only while protection is above 1.2 s, so any grace
+  period that should not slow the rider (end of a Rush, broken shield) must be
+  1.2 s or less (`CFG.powerups.rushGrace`).
+- The rider on screen is the generated model (`assets/models/ldn_character_rider.glb`
+  plus `.jpg`), posed by `src/render/RiderModel.ts`. It has no animation
+  clips: `CyclistView.update` works out where the hips, pedals and grips are
+  and `RiderModel.pose` bends the skeleton to fit. The model's left is the
+  game's -X. The texture is a separate file on purpose: inside a Claude
+  artifact the GLTF loader cannot read textures embedded in a GLB.
+- To change his face, cap or backpack, edit `tools/rider3d/paint.py` and
+  re-run the steps in `tools/rider3d/README.md`; do not edit the JPEG by hand.
+- The code-made rider is still there (Settings > 3D models > Off, and as the
+  fallback). Its head is built in `src/render/riderHead.ts`. The face is on the
+  -Z side (the bike's front): the start screen looks at it, the chase camera
+  sees the back of the cap and the curls. `CyclistView.update` takes a `menu`
+  flag that turns his head to the camera. `onFace(x, y)` gives the skin
+  surface at a point, which is how features are placed; every curl is a
+  `lock()`. The hair uses fixed pseudo-random numbers, so it is the same on
+  every build.
+- The cap faces FORWARDS with the peak tipped up, as on the character sheet.
+  The brief's words were once misread as a backwards cap.
+- Pedestrians are not obstacles and are not in the collision system. They use
+  their own random numbers, so they did not change any street. Their leap
+  targets are the lane lines, gutters and kerbs (`SAFE` in
+  `PedestrianManager.ts`), which no lane centre runs through.
+- Power-up pickups count at any height, on purpose: a reward is never missed
+  by jumping.
+- Changing how often the obstacle manager draws random numbers changes every
+  street for a given seed. The scene and test seeds assume the current order.
+- The artifact host blocks `fetch()` of data URLs, so inlined GLBs are decoded
+  by hand in `AssetManager`. Test loader changes with `E2E_CSP=1`.
+- After a ramp the generator leaves landing room. If jump height, gravity or
+  ramp launch speed change, run `npm test`: the scripted rider will find any
+  unfair row.
+- `npx tsx scripts/debug-bot.ts 11,22,33` prints where the scripted rider gets
+  hit, if it does.
+
+## Known limitations of 0.9.0
+
+The title screen, the logo's entrance, the arcade buttons and the bus stop
+soaking (0.9.0) have only been seen in still screenshots and as numbers. The
+logo sting and the soaking sound are unheard. The half second of slow motion
+at a soaking is a guess at what feels good; `CFG.busStops.slowTime = 0` turns
+it off. The points pop-up can overlap the queue's speech bubbles. The logo,
+the buttons and their icons are code-made stand-ins for production artwork.
+
+The pedal button (0.8.0) has no stamina limit and has only been checked as
+numbers and in one still picture; 30% may be too much or too little, and the
+PEDAL button's place under the left thumb is untried on a real phone.
+
+Not verified:
+- **Frame rate with the Blender models.** A frame is now 140,000 to 190,000
+  triangles (it was 30,000 to 80,000), above the 150,000 target for a
+  mid-range phone. Draw calls are unchanged (74 to 93). Nothing has been
+  measured on a device; if the iPad or the phone struggles, Settings > 3D
+  models > Off is the quick answer and thinner trees and people the proper
+  one.
+- The models have been looked at in Blender renders and in six game
+  screenshots, not in motion at full frame rate.
+- The 0.7.0 skids, flips and angry people have been checked as numbers and
+  in seven still screenshots only. Whether a brake skid on every touch of the
+  brake is fun or tiresome, and whether the flips read well from the chase
+  camera, needs a real play. The squeal and the new shouting have never been
+  heard.
+- No real device has run it. Touch feel, swipe length, frame rate, safe areas
+  on notched phones and iPad Safari behaviour are all unconfirmed.
+- Sounds have not been heard. Volumes are guesses. That includes the music
+  track: it was measured (140 beats a minute, level, a clean loop point) but
+  not listened to, so whether the tune suits the game, and its level against
+  the effects, are unknown until Philip listens. Settings > Music has On,
+  Quiet and Off. `TRACK_RUN` and `TRACK_IDLE` in `AudioManager.ts` set the
+  levels.
+- The page is now about 10.4 MB (the Blender models are 2.8 MB, the rider 1.5 MB plus his texture, the track 1.9 MB, all before encoding) and the
+  decoded track takes about 40 MB of memory. Not measured on a phone.
+- The speed effects (wider view, camera tremble, speed lines, flickering
+  screen-edge lines in a Rush) have only been seen at 10 frames a second in the
+  test browser. Whether they feel fast or just busy at 60 needs a real device.
+  Settings > Speed effects turns the lines, tremble and flicker off.
+- Safari and Firefox have not been tried.
+- Mouse-drag swipes on desktop should work (same code as touch) but are
+  untested.
+- The Blender scripts were run with the `bpy` module, not inside Blender itself.
+- `AnimationManager.bindClips` has never run with a real rig.
+
+Not built:
+- Blender buildings, shopfronts, bridge, arches, road and skyline (sheets 09,
+  10, 12 and 17 are in `art/sheets/`, unused). Blender drivers (sheet 18).
+  The logo and app icon (sheet 15). Textures of any kind on the models.
+- Pedestrians away from zebra crossings, junctions, sharp corners,
+  same-direction traffic, cyclists.
+- Wheelie, manual, 180 spin, slow-motion power-up, challenges, unlock screens.
+- Recorded sound effects. Separate music for the menu and for a Rush
+  (prompts were given to Philip on 28 November).
+- Moving traffic going the rider's way (the stopped vehicles stand in for a
+  queue).
+- Lost WebGL context recovery, PWA install, landscape lock.
+
+Rough edges:
+- The models are chunky and toy-like by construction. The taxi and hatchback
+  are the weakest against their sheets (rounder, simpler grilles and lights);
+  the hatchback's glass is hard to tell from its blue paint.
+- Faces on the pedestrians are modelled dots and bars, not painted.
+- Several obstacles stand taller than their collision boxes (skip rubble,
+  roadworks sign, loose manhole cover, stall roof); see ASSET_MANIFEST.md.
+- The power-up tokens follow sheet 02 (green helmet for Shield, blue magnet),
+  but the HUD icons still use the old colours and shapes.
+- The trees are the heaviest thing in a frame (about 1,500 triangles for a
+  plane tree, with several in view).
+- Vehicle wheels do not turn.
+- In the last-life slide the rider stays on the bike, hands on the bars.
+- Tyre marks are mostly hidden behind the bike from the chase camera.
+- Skid smoke is drawn with the same glowing particles as the sparks, so it
+  reads as a pale puff, not thick smoke.
+- The app icon on sheet 15 shows the rider's cap backwards; on the character
+  sheet it faces forwards with the peak tipped up. Ask ChatGPT to redraw it
+  before the icon is used.
+- Auto quality only changes resolution, never the level.
+- Stopped vehicles on the right face the same way as those on the left.
+- Drivers are six looks and six shouts; in heavy traffic they repeat.
+- A very late lane change can pass through the edge of a pedestrian who has
+  just jumped to a lane line (visual only; about one crossing in ninety for
+  the scripted rider).
+- Oncoming vehicles do not stop for people on a crossing; the people get out
+  of their way instead.
+- The rider's face has one expression (a smile). He does not blink or react to
+  knocks, and his fingers lie over the grips rather than closing round them.
+- His hair is the generator's: spikier at the front than the sheet's curls.
+- A smashed bus tumbles away like a toy. It is funny, but it is not physics.
+- Puddles reflect the sky only.
+- The scripted rider sometimes keeps to one lane for a long time, so `?bot`
+  footage undersells lane changes.
+- Phone vibration on knocks works on Android only.
+
+## What to do next
+
+See `TASKS.md`. The first thing is Philip's verdict on the Blender models and
+his device pass (frame rate above all); most tuning should wait for it. The
+art requests, and which sheets now exist, are in
+`docs/ART_REQUESTS_PHASE2.md`.
