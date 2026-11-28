@@ -5,10 +5,9 @@ same change as the work.
 
 ## Waiting on Philip
 
-- [ ] Choose what the character behind the rider on the home screen should
-      be (decision card, 28 November 16:07): a passenger on the back of the
-      bike (Higgsfield like the rider, about 35 credits, or free in Blender),
-      proper models for the drivers, or just move the taxi.
+- [ ] Look at the little sister on the home screen (0.10.0): is she the
+      right size, can you see her face well enough, should she do more than
+      wave, and should she appear anywhere else (game over screen, a run)?
 - [ ] Look at 0.9.0: the new title screen and logo animation, the arcade
       buttons, and the bus stop soaking. Is the half second of slow motion
       good or annoying? Are bus stops too rare or too common?
@@ -87,6 +86,13 @@ same change as the work.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Done in 0.10.0
+
+- [x] Philip's request (28 November): a model for the character on the back
+      of the bike. His picks: a passenger detailed like the rider, drawn with
+      Higgsfield, idea A the little sister. She rides on the back pegs on the
+      home screen. 38.75 credits. Published to the Claude link and GitHub.
 
 ## Done in 0.9.1
 

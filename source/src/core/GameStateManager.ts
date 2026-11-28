@@ -137,6 +137,9 @@ export class GameStateManager {
     const rider = this.assets.model('LDN_Character_Rider');
     if (rider) void this.assets.loadTexture('LDN_Character_Rider').then(tex => { this.cyclist.setModel(rider, tex); this.cyclist.useModel = this.assets.useModels; });
     this.cyclist.useModel = this.assets.useModels;
+    // and so does the friend on the back pegs (home screen only), when that model is in the build
+    const passenger = this.assets.model('LDN_Character_Passenger');
+    if (passenger) void this.assets.loadTexture('LDN_Character_Passenger').then(tex => { this.cyclist.setPassenger(passenger, tex); });
     // the music: it loops after 64 bars at 140 beats a minute, counted from the first beat
     fetchBytes(musicUrl).then(bytes => this.audio.setTrack(bytes, 64 * 4 * 60 / 140)).catch(() => { /* the fallback beat plays instead */ });
     this.state = 'menu';

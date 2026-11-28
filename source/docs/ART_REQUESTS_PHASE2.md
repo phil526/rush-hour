@@ -32,6 +32,16 @@ Philip yet.**
 | 19 Title screen ideas A to D (0.8.0) | rushhour_sheet_19_title_screens.jpg | Yes: design C, built in code in 0.9.0 |
 | 20 Animated logo storyboards 1 to 3 (0.8.0) | rushhour_sheet_20_logo_animation.jpg | Yes: storyboard 1, built in code in 0.9.0 |
 | 21 Button styles A to D (0.8.0) | rushhour_sheet_21_button_styles.jpg | Yes: set B, built in code in 0.9.0 |
+| 22 Passenger ideas A to C (0.10.0; drawn with Higgsfield, not ChatGPT, which had run out of pictures) | rushhour_sheet_22_passenger_ideas.jpg | Yes: Philip picked A, the little sister. The trainers are blurred in the saved copy: the picture model drew marks on them that looked like real brands' |
+| 23 Passenger turnaround, four views in A-pose (0.10.0; Higgsfield) | rushhour_sheet_23_passenger_turnaround.jpg | Yes: the input for her 3D model (`tools/rider3d/input/passenger-*.png`) |
+
+Added in version 0.10.0: the passenger. Philip asked for a model of the
+character on the back of the bike and picked idea A, the rider's little
+sister, from sheet 22. Sheets 22 and 23 were drawn with Higgsfield (ChatGPT
+had run out of pictures that afternoon) in the rider's style, and sheet 23
+became her 3D model the same way the rider was made. She is in the game as a
+generated model, not a Blender one. No further art is needed for her unless
+Philip wants changes.
 
 Added in version 0.9.0: Philip chose title screen C, logo animation 1 and
 button style B from sheets 19 to 21, and all three are now in the game,

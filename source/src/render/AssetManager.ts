@@ -31,6 +31,12 @@ import pedBuilderUrl from '../../assets/models/ldn_pedestrian_builder.glb?url';
 import pedStudentUrl from '../../assets/models/ldn_pedestrian_student.glb?url';
 import pedChefUrl from '../../assets/models/ldn_pedestrian_chef.glb?url';
 
+// The passenger who rides on the back pegs on the home screen. His files are optional: the game builds and
+// runs without them (no passenger is shown), so the model can be dropped in when it is ready.
+const passengerFiles = import.meta.glob('../../assets/models/ldn_character_passenger.{glb,jpg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const passengerUrl = Object.entries(passengerFiles).find(([k]) => k.endsWith('.glb'))?.[1];
+const passengerTextureUrl = Object.entries(passengerFiles).find(([k]) => k.endsWith('.jpg'))?.[1];
+
 /** 'generated' = made by an image-to-3D service from the concept art, not yet rebuilt in Blender. */
 export type AssetStatus = 'placeholder' | 'generated' | 'blockout' | 'production';
 
@@ -57,6 +63,7 @@ const MODEL_FILES: Record<string, ModelFile> = {
   LDN_Pedestrian_Student: { url: pedStudentUrl, status: 'production' },
   LDN_Pedestrian_Chef: { url: pedChefUrl, status: 'production' },
 };
+if (passengerUrl) MODEL_FILES.LDN_Character_Passenger = { url: passengerUrl, status: 'generated' };
 
 /** Which Blender model stands for each kind of vehicle, and the paint the game may change for variety. */
 const VEHICLE_MODELS: Record<string, { model: string; tint?: string; colours?: number[] }> = {
@@ -76,6 +83,7 @@ const bakeMatrix = new THREE.Matrix4();
 const MODEL_TEXTURES: Record<string, string> = {
   LDN_Character_Rider: riderTextureUrl,
 };
+if (passengerTextureUrl) MODEL_TEXTURES.LDN_Character_Passenger = passengerTextureUrl;
 
 /** Which Blender object stands for each gameplay obstacle, where copies of it go, and the paint the game may change for variety. */
 interface ObstacleModel { kit: string; part: string; at?: [number, number, number][]; tint?: string; colours?: number[]; }
@@ -148,6 +156,8 @@ export class AssetManager {
   }
 
   hasModel(id: string): boolean { return this.models.has(id); }
+  /** True when this build carries a model file for the id (whether or not it has loaded yet). */
+  expects(id: string): boolean { return id in MODEL_FILES; }
   model(id: string): THREE.Object3D | null { return this.models.get(id) ?? null; }
 
   /**

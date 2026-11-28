@@ -131,7 +131,7 @@ standard operators, so they should behave the same.
 
 ## Rigged character (Phase 3)
 
-Since 0.4.0 the rider is a generated model (Higgsfield, from the character
+Since 0.10.0 his little sister (the home screen passenger) is a generated model made the same way. Since 0.4.0 the rider is a generated model (Higgsfield, from the character
 sheet; `tools/rider3d/README.md`), posed by code in `src/render/RiderModel.ts`.
 A Blender-made rider can replace it with no code changes if it is one skinned
 mesh, stands facing +Z with its feet on the ground, and names its bones in the

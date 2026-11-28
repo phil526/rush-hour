@@ -1,5 +1,6 @@
 // Close-up pictures of the rider for checking the model: node scripts/rider.mjs [size]
-// Environment: DSF=2 (sharper), SEED, MODELS=0 (the code-made placeholder), POSE=crouch|stand|tuck|crash.
+// Environment: DSF=2 (sharper), SEED, MODELS=0 (the code-made placeholder), POSE=crouch|stand|tuck|crash,
+// DUO=1 (the rider and his passenger, as on the home screen: shots/duo-<view>.png and shots/duo-sheet.png).
 // Opens the start screen, hides the menu, and photographs him from five sides into shots/rider-<view>.png
 // (and shots/rider-sheet.png when Python with Pillow is available). Run `npm run build` first.
 import { createRequire } from 'node:module';
@@ -27,6 +28,15 @@ const VIEWS = {
   side: [[2.9, 1.1, -0.1], [0, 0.85, -0.05], 36, false],
   back: [[0.7, 2.0, 2.7], [0, 0.95, 0], 36, false],
 };
+// DUO=1: the rider with his passenger on the back pegs (home screen only), from four sides, into shots/duo-<view>.png
+const DUO = {
+  title: [[0.35, 0.85, -5.6], [-0.05, 1.15, 0.2], 17, true],
+  front: [[1.5, 1.5, -3.0], [0, 1.05, 0.15], 36, true],
+  side: [[3.3, 1.2, 0.15], [0, 1.0, 0.15], 36, true],
+  back: [[0.9, 2.0, 3.3], [0, 1.1, 0.1], 36, true],
+};
+const duo = !!process.env.DUO;
+if (duo) { for (const k of Object.keys(VIEWS)) delete VIEWS[k]; Object.assign(VIEWS, DUO); }
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: S, height: S }, deviceScaleFactor: +(process.env.DSF || 1) });
 const errors = [];
@@ -66,7 +76,7 @@ const files = [];
 for (const [name, v] of Object.entries(VIEWS)) {
   await page.evaluate(view => { window.__view = view; }, v);
   await page.waitForTimeout(name === 'face' || name === 'side' ? 1600 : 900);
-  const f = `shots/rider-${name}.png`;
+  const f = `shots/${duo ? 'duo' : 'rider'}-${name}.png`;
   await page.screenshot({ path: f });
   files.push(f);
 }
@@ -74,12 +84,12 @@ try {
   execFileSync('python3', ['-c', `
 from PIL import Image
 import sys
-ims=[Image.open(f) for f in sys.argv[1:]]
+ims=[Image.open(f) for f in sys.argv[2:]]
 w=sum(i.width for i in ims); h=max(i.height for i in ims)
 sheet=Image.new('RGB',(w,h)); x=0
 for i in ims: sheet.paste(i,(x,0)); x+=i.width
-sheet.save('shots/rider-sheet.png')`, ...files]);
-  console.log('shots/rider-sheet.png');
+sheet.save(sys.argv[1])`, duo ? 'shots/duo-sheet.png' : 'shots/rider-sheet.png', ...files]);
+  console.log(duo ? 'shots/duo-sheet.png' : 'shots/rider-sheet.png');
 } catch { console.log(files.join(' ')); }
 if (errors.length) console.log('ERRORS:\n' + errors.join('\n'));
 await browser.close(); server.close();

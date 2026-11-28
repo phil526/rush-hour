@@ -350,6 +350,7 @@ if (section('Rider on the start screen, pedestrians on the crossings (phone)')) 
   await G(menu, () => { window.__ldn.cyclist.useModel = false; });
   check('with models off the placeholder rider is shown instead', await until(menu, () => window.__ldn.cyclist.body.visible && !window.__ldn.cyclist.model.group.visible, 5000));
   check('the placeholder blinks', await until(menu, () => window.__ldn.cyclist.lids.visible, 12000));
+  if (await G(menu, () => window.__ldn.assets.expects('LDN_Character_Passenger'))) check('and with models off nobody rides on the back', await until(menu, () => !!window.__ldn.cyclist.passenger && !window.__ldn.cyclist.passengerShown, 8000));
   await menu.close();
 
   const page = await open(ctx, 'seed=11&bot&autostart');
@@ -555,6 +556,21 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   check('the camera is almost dead ahead of him, so he is seen coming straight on', await until(page, () => { const g = window.__ldn, cam = g.renderer.camera, r = g.cyclist.root; const dx = cam.position.x - r.position.x, dz = cam.position.z - r.position.z, a = r.rotation.y; const side = dx * Math.cos(a) - dz * Math.sin(a), ahead = -(dx * Math.sin(a) + dz * Math.cos(a)); return Math.abs(ahead) > 4 && Math.abs(side) < 0.75; }, 8000), JSON.stringify(await G(page, () => { const g = window.__ldn, cam = g.renderer.camera, r = g.cyclist.root; const dx = cam.position.x - r.position.x, dz = cam.position.z - r.position.z, a = r.rotation.y; return [dx * Math.cos(a) - dz * Math.sin(a), -(dx * Math.sin(a) + dz * Math.cos(a))]; })));
   check('a taxi, a van and a bus are on his tail', await G(page, () => { const w = window.__ldn.world, pack = w.traffic.vehicles.filter(v => v.chaser); return pack.map(v => v.kind).sort().join() === 'bus,taxi,van' && pack.every(v => v.s < w.player.s - 3 && v.s > w.player.s - 30); }));
   check('all three are drawn', await until(page, () => { const g = window.__ldn, ids = g.world.traffic.vehicles.filter(v => v.chaser).map(v => v.id); return ids.length === 3 && ids.every(id => g.entities.vehicleViews.has(id)); }, 5000));
+  // the passenger on the back pegs: the rider's little sister, home screen only. A build without her model file has nobody on the back.
+  const expectsPassenger = await G(page, () => window.__ldn.assets.expects('LDN_Character_Passenger'));
+  if (expectsPassenger) {
+    check('his little sister rides on the back of the bike', await until(page, () => window.__ldn.cyclist.passengerShown, 30000), await G(page, () => window.__ldn.assets.errors.join('; ')));
+    check('her picture loaded (she is not a grey shape)', await G(page, () => { let ok = false; window.__ldn.cyclist.passenger.group.traverse(o => { if (o.isMesh && o.material.map && o.material.map.image && o.material.map.image.width >= 1024) ok = true; }); return ok; }));
+    check('her feet are on the back wheel pegs', await until(page, () => { const c = window.__ldn.cyclist, m = c.passenger, P = c.passengerPose; return ['lFoot', 'rFoot'].every((k, i) => { const j = m.joint(k); return j.distanceTo(P.ankles[i]) < 0.03 && Math.abs(Math.abs(j.x) - 0.15) < 0.03 && Math.abs(j.z - 0.515) < 0.04 && j.y > 0.3 && j.y < 0.5; }); }, 8000),
+      JSON.stringify(await G(page, () => { const m = window.__ldn.cyclist.passenger; return ['lFoot', 'rFoot'].map(k => m.joint(k).toArray().map(n => +n.toFixed(3))); })));
+    check('she stands up behind the rider', await G(page, () => { const c = window.__ldn.cyclist; const m = c.passenger, leg = m.joint('lThigh').distanceTo(m.joint('lFoot')); return leg > (m.thigh + m.shin) * 0.9 && m.joint('hips').z > c.model.joint('hips').z + 0.2 && m.joint('head').y > m.joint('hips').y + 0.2; }));
+    check('she is smaller than he is', await G(page, () => { const c = window.__ldn.cyclist; return c.passenger.thigh + c.passenger.shin < (c.model.thigh + c.model.shin) * 0.85; }));
+    check('her left hand holds on just behind his shoulder', await until(page, () => { const c = window.__ldn.cyclist; return c.passenger.joint('lHand').distanceTo(c.passengerPose.grips[0]) < 0.04 && c.passenger.joint('lHand').distanceTo(c.model.joint('lUpper')) < 0.25; }, 8000), JSON.stringify(await G(page, () => { const c = window.__ldn.cyclist; return [+c.passenger.joint('lHand').distanceTo(c.passengerPose.grips[0]).toFixed(3), +c.passenger.joint('lHand').distanceTo(c.model.joint('lUpper')).toFixed(3)]; })));
+    check('so does her right hand, when she is not waving', await until(page, () => { const c = window.__ldn.cyclist; return c.passengerPose.wave[1] === 0 && c.passenger.joint('rHand').distanceTo(c.passengerPose.grips[1]) < 0.04 && c.passenger.joint('rHand').distanceTo(c.model.joint('rUpper')) < 0.25; }, 12000));
+    check('she leans out to one side, so her face is not hidden behind him', await G(page, () => { const c = window.__ldn.cyclist; return c.passenger.joint('head').x - c.model.joint('head').x > 0.18; }), JSON.stringify(await G(page, () => { const c = window.__ldn.cyclist; return +(c.passenger.joint('head').x - c.model.joint('head').x).toFixed(3); })));
+    check('now and then she waves, hand up by her head', await until(page, () => { const c = window.__ldn.cyclist; return c.passengerPose.wave[1] > 0.9 && c.passenger.joint('rHand').y > c.passenger.joint('rUpper').y + 0.12; }, 14000), JSON.stringify(await G(page, () => { const c = window.__ldn.cyclist; return [c.passengerPose.wave[1], +(c.passenger.joint('rHand').y - c.passenger.joint('rUpper').y).toFixed(3)]; })));
+    check('the rider still has both hands on the grips and both feet on the pedals', await G(page, () => { const c = window.__ldn.cyclist, m = c.model, P = c.pose; return ['lHand', 'rHand'].every((k, i) => m.joint(k).distanceTo(P.grips[i]) < 0.02) && ['lFoot', 'rFoot'].every((k, i) => m.joint(k).distanceTo(P.ankles[i]) < 0.02); }));
+  } else console.log('  (this build has no passenger model: nobody rides on the back, passenger checks not run)');
   check('PLAY is a big slanted yellow arcade button', await G(page, () => {
     const b = document.querySelector('[data-a=play]'), cs = getComputedStyle(b), r = b.getBoundingClientRect();
     const m = new DOMMatrix(cs.transform);
@@ -567,6 +583,7 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   await page.tap('[data-a=play]');
   check('Play starts a run', await until(page, () => window.__ldn.state === 'playing'));
   await noCollide(page);
+  if (expectsPassenger) check('she has hopped off: the rider is alone in a run', await G(page, () => !window.__ldn.cyclist.passengerShown));
   check('the chasing traffic is gone and the bike rides straight', await until(page, () => { const w = window.__ldn.world; return w.mode === 'run' && !w.traffic.vehicles.some(v => v.chaser) && Math.abs(w.bike.slide) < 0.2 && w.bike.footDown < 0.3; }, 8000));
   check('PEDAL, BRAKE and HOP are round yellow buttons with icons', await G(page, () => ['.tbtn.pedal', '.tbtn.brake', '.tbtn.act'].every(q => { const b = document.querySelector(q); if (!b) return false; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return !!b.querySelector('svg') && Math.abs(r.width - r.height) < 3 && r.width >= 70 && parseFloat(cs.borderTopLeftRadius) >= r.width / 2 - 1 && cs.backgroundImage.includes('gradient'); })), JSON.stringify(await G(page, () => ['.tbtn.pedal', '.tbtn.brake', '.tbtn.act'].map(q => { const b = document.querySelector(q); if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return [r.width, r.height, cs.borderTopLeftRadius, !!b.querySelector('svg')]; }))));
   check('the pause button is yellow too', await G(page, () => getComputedStyle(document.querySelector('.pause-btn')).backgroundImage.includes('gradient')));
@@ -603,6 +620,7 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   await page.screenshot({ path: 'shots/phone-pause.png' });
   await page.tap('.screen:not(.hidden) [data-a=menu]');
   check('back on the title screen the pack is chasing again', await until(page, () => { const w = window.__ldn.world; return window.__ldn.state === 'menu' && w.traffic.vehicles.filter(v => v.chaser).length === 3 && w.mode === 'attract' && Math.abs(w.bike.slide) < 0.05; }, 8000));
+  if (expectsPassenger) check('and his sister is back on the pegs', await until(page, () => window.__ldn.cyclist.passengerShown, 6000));
   await ctx.close();
 }
 

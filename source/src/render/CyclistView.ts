@@ -25,6 +25,10 @@ import { RiderModel, type RiderPose } from './RiderModel';
 
 /** Hip-to-ankle length the model is scaled to: a boy of about 1.6 m on a 20 inch BMX. */
 const MODEL_LEG = 0.69;
+/** The same for his little sister on the back pegs: about 1.4 m, a little taller than life so that her face clears his shoulder. */
+const PASSENGER_LEG = 0.54;
+/** How she stands there: hips relative to the rear axle, lean forward and out to the side, and where her hands hold relative to his shoulders. */
+const PASSENGER = { hipX: 0.1, hipZ: 0.07, lean: 0.58, side: 0.34, holdX: 0.78, holdY: 0.05, holdZ: 0.17 };
 
 const RED = 0xd0262c, RED_D = 0xa81d23, BLACK = 0x17181c, HOOD = 0x9aa0a8, HOOD_D = 0x7d838c, CARGO = 0x6f6a55, CARGO_D = 0x5c5744, NAVY = 0x1f2f5c, NAVY_D = 0x16234a, WHITE = 0xf4f1ea, SILVER = 0xb9bcc4;
 const CUFF = 0xe9e6e0;
@@ -77,6 +81,12 @@ export class CyclistView {
   private pose: RiderPose = {
     hip: new THREE.Vector3(), lean: 0, ankles: [new THREE.Vector3(), new THREE.Vector3()], footPitch: [0, 0],
     grips: [new THREE.Vector3(), new THREE.Vector3()], headYaw: 0, headPitch: 0, headRoll: 0,
+  };
+  /** His little sister, who stands on the back pegs on the home screen. Null until that model has loaded (or if the build has none). */
+  passenger: RiderModel | null = null;
+  private passengerPose: RiderPose = {
+    hip: new THREE.Vector3(), lean: 0, ankles: [new THREE.Vector3(), new THREE.Vector3()], footPitch: [0, 0],
+    grips: [new THREE.Vector3(), new THREE.Vector3()], headYaw: 0, headPitch: 0, headRoll: 0, roll: 0, wave: [0, 0],
   };
   private codeBike: THREE.Mesh[] = [];
   private modelBike: THREE.Mesh[] = [];
@@ -272,6 +282,56 @@ export class CyclistView {
     return true;
   }
 
+  /** Give the rider his passenger. Returns false if the model's skeleton is not usable (then nobody rides on the back). */
+  setPassenger(scene: THREE.Object3D, texture: THREE.Texture | null): boolean {
+    const model = new RiderModel(scene, texture, PASSENGER_LEG);
+    if (!model.ok) return false;
+    this.passenger = model;
+    model.group.visible = false;
+    this.rider.add(model.group);
+    return true;
+  }
+
+  /** True when the passenger is on the back of the bike and on screen. */
+  get passengerShown(): boolean { return !!this.passenger && this.passenger.group.visible; }
+
+  /**
+   * The passenger (the rider's little sister) rides "backie" style: standing on the rear axle pegs, holding on to the
+   * top of his backpack just behind his shoulders, leaning out to one side to see past him. She is only there on the
+   * home screen: in a run she would stand between the camera and the rider.
+   */
+  private ridePassenger(rider: RiderModel, show: boolean, time: number): void {
+    const pm = this.passenger;
+    if (!pm) return;
+    pm.group.visible = show;
+    if (!show) return;
+    const P = this.passengerPose;
+    const bob = Math.sin(time * 2.1) * 0.5 + 0.5;                 // her knees give a little with the road
+    const ankleY = REAR.y + 0.03 + pm.ankleHeight;
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? -1 : 1;
+      P.ankles[i].set(s * 0.15, ankleY, REAR.z + 0.045);
+      P.footPitch[i] = 0.04;
+    }
+    const side = PASSENGER.side + Math.sin(time * 0.35) * 0.05;   // leans towards the camera's side, and sways with it
+    P.hip.set(PASSENGER.hipX, ankleY + (pm.thigh + pm.shin) * (0.94 - bob * 0.02), REAR.z + PASSENGER.hipZ);
+    P.lean = PASSENGER.lean;
+    P.roll = -side;
+    // hands on the top of his backpack, just behind his shoulders (her arms are too short to reach right over them)
+    rider.joint('lUpper', a); rider.joint('rUpper', b);
+    P.grips[0].set(a.x * PASSENGER.holdX, a.y + PASSENGER.holdY, a.z + PASSENGER.holdZ);
+    P.grips[1].set(b.x * PASSENGER.holdX, b.y + PASSENGER.holdY, b.z + PASSENGER.holdZ);
+    // every so often the outside arm comes up in a wave
+    const beat = time % 9;
+    const up = Math.min(1, Math.max(0, Math.min(beat - 5.2, 8.2 - beat) * 3));
+    P.wave![0] = 0; P.wave![1] = up;
+    if (up > 0) P.grips[1].x += Math.sin(time * 9) * 0.05 * up;
+    P.headYaw = -0.3 - Math.sin(time * 0.35) * 0.12 + Math.sin(time * 0.8) * 0.05;
+    P.headPitch = 0.04 + Math.sin(time * 0.7) * 0.03;
+    P.headRoll = -side * 0.35;
+    pm.pose(P);
+  }
+
   /** Swap the code-made bike for the Blender one, or back again with null. The parts share the code bike's hard points. */
   setBike(parts: { frame: THREE.BufferGeometry; steer: THREE.BufferGeometry; crank: THREE.BufferGeometry; wheel: THREE.BufferGeometry } | null): void {
     if (parts && !this.modelBike.length) {
@@ -367,8 +427,10 @@ export class CyclistView {
       }
       P.headYaw = this.head.rotation.y; P.headPitch = this.head.rotation.x - 0.06; P.headRoll = this.head.rotation.z;
       model.pose(P);
+      this.ridePassenger(model, menu, time);
       return;
     }
+    if (this.passenger) this.passenger.group.visible = false;
 
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? -1 : 1, limb = this.limbs[i];

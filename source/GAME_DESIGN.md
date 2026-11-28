@@ -209,7 +209,10 @@ the air). Since 0.9.0 every button is in the arcade style Philip chose (sheet
 21, set B): chunky, slanted, yellow with a navy outline, red while pressed.
 The title screen (0.9.0, sheet 19 design C; since 0.9.1 he pedals in a
 straight line, not a skid) shows the rider riding towards
-the camera with a cab, a van and a bus on his tail, under the animated logo
+the camera with a cab, a van and a bus on his tail, and (since 0.10.0) his
+little sister standing on the back pegs, holding on behind his shoulders,
+peeking past him and waving now and then (she is on the home screen only and
+plays no part in a run), under the animated logo
 (sheet 20 storyboard 1: it skids in, HOUR slams down, the wheel spins). The first three runs teach lane change, hop and duck one at a time.
 Menus: main menu, how to play, settings (sound, music, speed effects, graphics, swipe length,
 3D models, keyboard controls, reset progress), pause, game over (now with

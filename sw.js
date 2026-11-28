@@ -1,5 +1,5 @@
 // Rush Hour offline cache. The name changes with every release so old copies are cleared.
-const CACHE = 'rush-hour-0.9.1';
+const CACHE = 'rush-hour-0.10.0';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

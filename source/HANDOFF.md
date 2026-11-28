@@ -6,17 +6,32 @@ Read this first when picking the project up in a new session.
 
 ## Where things stand (28 November 2026)
 
-Version 0.9.1 is built, tested in emulation and published (Claude link and
-GitHub Pages). 0.9.1 is one fix Philip asked for at 16:05 on 28 November: on
-the home screen the rider now pedals in a straight line towards the camera
-(the 0.9.0 sideways skid, `bike.showOff`, is gone; the menu camera in
-`CameraController` sits almost dead ahead of him). **Open question with
-Philip:** the taxi driver leaning out behind the rider looked to him like a
-passenger on the back of the bike, and he asked "can we make a model for
-that?". A decision card offers: a passenger built with Higgsfield like the
-rider (about 35 credits, needs his yes), a passenger built free in Blender,
-proper Blender models for the drivers, or just moving the taxi. Do not change
-where the rider sits: he said no to that.
+Version 0.10.0 is built, tested in emulation and published (Claude link and
+GitHub Pages). It adds the passenger Philip asked for at 16:06 on 28
+November ("there's a character sitting on the back of the bike as well...
+can we make a model for that?": he had seen the taxi driver leaning out
+behind the rider). His choices on three decision cards: "Passenger, detailed
+like the rider" (16:12), "Draw them with Higgsfield now" (16:30; ChatGPT was
+out of pictures until 10:13 PM) and "A, little sister" (16:35).
+
+- She is `assets/models/ldn_character_passenger.glb` + `.jpg`, loaded as
+  `LDN_Character_Passenger` (optional files: `AssetManager` finds them with
+  `import.meta.glob`, and without them nobody rides on the back).
+- `CyclistView.setPassenger()` / `ridePassenger()` pose her as a second
+  `RiderModel`: feet on the rear axle pegs, hands just behind the rider's
+  shoulders (on his backpack: her arms are too short to reach over them),
+  leaning out to the camera's side, waving every nine seconds. Tune with the
+  `PASSENGER` constants and `PASSENGER_LEG` (0.54 = about 1.4 m, a little
+  taller than life so her face clears his shoulder). Pictures:
+  `DUO=1 node scripts/rider.mjs 520` and `node scripts/title.mjs`.
+- Home screen only. `EntityViews` moves the kerb-lane taxi driver's bubble
+  over his own roof there so it does not cover the pair.
+- How she was made, and what it cost (38.75 Higgsfield credits):
+  `tools/rider3d/README.md`, section "The passenger". Art sheets 22 (ideas)
+  and 23 (turnaround). Ask Philip before any further spend.
+- 0.9.1 (16:05): on the home screen the rider pedals in a straight line
+  towards the camera (the 0.9.0 sideways skid, `bike.showOff`, is gone).
+  Do not change where the rider sits: he said no to that.
 
 0.9.0: Philip answered
 the idea sheets (28 November, 14:12): "i agree with your recommendations"
@@ -103,7 +118,7 @@ Nothing has been confirmed on a real device yet.
 - Art requests for Philip (Claude Doc, 19 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
   (same content as `docs/ART_REQUESTS_PHASE2.md`; keep the two in step)
 - Source: `/mnt/project-files/ldn-rush/` (this folder)
-- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.9.1.html`
+- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.10.0.html`
   (earlier builds are kept beside it)
 - GitHub: Philip asked (28 November, 15:37) to push the game to GitHub. The
   repository is `phil526/rush-hour` (he created it at 15:53; pull request 1 with
