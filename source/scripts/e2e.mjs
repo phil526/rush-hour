@@ -340,10 +340,9 @@ if (section('Rider on the start screen, pedestrians on the crossings (phone)')) 
   // the 3D rider (generated from the character sheet) replaces the code-made placeholder once it has loaded
   check('the 3D rider model loads and is shown', await until(menu, () => window.__ldn.cyclist.modelShown && window.__ldn.cyclist.model.group.visible && !window.__ldn.cyclist.body.visible, 30000), await G(menu, () => window.__ldn.assets.errors.join('; ')));
   check('its texture loaded', await G(menu, () => { let ok = false; window.__ldn.cyclist.model.group.traverse(o => { if (o.isMesh && o.material.map && o.material.map.image && o.material.map.image.width >= 1024) ok = true; }); return ok; }));
-  // since 0.9.0 he holds a skid on the title screen, so one foot is off its pedal and down towards the road
-  check('his hands are on the grips and a foot is on its pedal', await until(menu, () => {
+  check('his hands are on the grips and his feet on the pedals', await until(menu, () => {
     const c = window.__ldn.cyclist, m = c.model, P = c.pose;
-    return ['lHand', 'rHand'].every((k, i) => m.joint(k).distanceTo(P.grips[i]) < 0.02) && ['lFoot', 'rFoot'].some((k, i) => m.joint(k).distanceTo(P.ankles[i]) < 0.02);
+    return ['lHand', 'rHand'].every((k, i) => m.joint(k).distanceTo(P.grips[i]) < 0.02) && ['lFoot', 'rFoot'].every((k, i) => m.joint(k).distanceTo(P.ankles[i]) < 0.02);
   }, 8000), JSON.stringify(await G(menu, () => { const c = window.__ldn.cyclist, m = c.model, P = c.pose; return ['lHand', 'rHand'].map((k, i) => +m.joint(k).distanceTo(P.grips[i]).toFixed(3)).concat(['lFoot', 'rFoot'].map((k, i) => +m.joint(k).distanceTo(P.ankles[i]).toFixed(3))); })));
   check('the model turns its head to the camera too', await G(menu, () => window.__ldn.cyclist.pose.headYaw < -0.15));
   await menu.screenshot({ path: 'shots/phone-menu.png' });
@@ -552,7 +551,8 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   }));
   check('the logo sits in the top part of the screen, above the buttons', await G(page, () => { const l = document.querySelector('.logo').getBoundingClientRect(), b = document.querySelector('[data-a=play]').getBoundingClientRect(); return l.width > 250 && l.top >= 0 && l.bottom < innerHeight * 0.45 && l.bottom < b.top && l.left >= 0 && l.right <= innerWidth; }), JSON.stringify(await G(page, () => { const l = document.querySelector('.logo').getBoundingClientRect(); return [l.top, l.bottom, l.left, l.right]; })));
   check('the entrance animation runs and finishes', await until(page, () => { const a = document.querySelector('.logo-svg').getAnimations({ subtree: true }); return a.length >= 6; }, 4000) && await until(page, () => getComputedStyle(document.querySelector('.lg-london')).opacity === '1' && getComputedStyle(document.querySelector('.lg-hour')).opacity === '1', 8000));
-  check('behind it the rider holds a skid with a foot down', await until(page, () => { const b = window.__ldn.world.bike; return b.showOff && Math.abs(b.slide) > 0.4 && b.footDown > 0.9; }, 8000));
+  check('behind it the rider pedals in a straight line, both feet on the pedals', await until(page, () => { const w = window.__ldn.world, b = w.bike; return w.mode === 'attract' && b.pedalling && Math.abs(b.slide) < 0.02 && b.footDown < 0.02 && Math.abs(b.lean) < 0.02 && Math.abs(w.player.x) < 0.01 && w.player.speed > 8; }, 8000));
+  check('the camera is almost dead ahead of him, so he is seen coming straight on', await until(page, () => { const g = window.__ldn, cam = g.renderer.camera, r = g.cyclist.root; const dx = cam.position.x - r.position.x, dz = cam.position.z - r.position.z, a = r.rotation.y; const side = dx * Math.cos(a) - dz * Math.sin(a), ahead = -(dx * Math.sin(a) + dz * Math.cos(a)); return Math.abs(ahead) > 4 && Math.abs(side) < 0.75; }, 8000), JSON.stringify(await G(page, () => { const g = window.__ldn, cam = g.renderer.camera, r = g.cyclist.root; const dx = cam.position.x - r.position.x, dz = cam.position.z - r.position.z, a = r.rotation.y; return [dx * Math.cos(a) - dz * Math.sin(a), -(dx * Math.sin(a) + dz * Math.cos(a))]; })));
   check('a taxi, a van and a bus are on his tail', await G(page, () => { const w = window.__ldn.world, pack = w.traffic.vehicles.filter(v => v.chaser); return pack.map(v => v.kind).sort().join() === 'bus,taxi,van' && pack.every(v => v.s < w.player.s - 3 && v.s > w.player.s - 30); }));
   check('all three are drawn', await until(page, () => { const g = window.__ldn, ids = g.world.traffic.vehicles.filter(v => v.chaser).map(v => v.id); return ids.length === 3 && ids.every(id => g.entities.vehicleViews.has(id)); }, 5000));
   check('PLAY is a big slanted yellow arcade button', await G(page, () => {
@@ -567,7 +567,7 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   await page.tap('[data-a=play]');
   check('Play starts a run', await until(page, () => window.__ldn.state === 'playing'));
   await noCollide(page);
-  check('the chasing traffic is gone and the bike rides straight', await until(page, () => { const w = window.__ldn.world; return !w.traffic.vehicles.some(v => v.chaser) && !w.bike.showOff && Math.abs(w.bike.slide) < 0.2 && w.bike.footDown < 0.3; }, 8000));
+  check('the chasing traffic is gone and the bike rides straight', await until(page, () => { const w = window.__ldn.world; return w.mode === 'run' && !w.traffic.vehicles.some(v => v.chaser) && Math.abs(w.bike.slide) < 0.2 && w.bike.footDown < 0.3; }, 8000));
   check('PEDAL, BRAKE and HOP are round yellow buttons with icons', await G(page, () => ['.tbtn.pedal', '.tbtn.brake', '.tbtn.act'].every(q => { const b = document.querySelector(q); if (!b) return false; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return !!b.querySelector('svg') && Math.abs(r.width - r.height) < 3 && r.width >= 70 && parseFloat(cs.borderTopLeftRadius) >= r.width / 2 - 1 && cs.backgroundImage.includes('gradient'); })), JSON.stringify(await G(page, () => ['.tbtn.pedal', '.tbtn.brake', '.tbtn.act'].map(q => { const b = document.querySelector(q); if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return [r.width, r.height, cs.borderTopLeftRadius, !!b.querySelector('svg')]; }))));
   check('the pause button is yellow too', await G(page, () => getComputedStyle(document.querySelector('.pause-btn')).backgroundImage.includes('gradient')));
 
@@ -602,7 +602,7 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   check('the pause menu uses the arcade buttons', await G(page, () => { const b = document.querySelector('[data-a=resume]'); return b.classList.contains('btn') && !!b.querySelector('svg') && getComputedStyle(b).backgroundImage.includes('gradient'); }));
   await page.screenshot({ path: 'shots/phone-pause.png' });
   await page.tap('.screen:not(.hidden) [data-a=menu]');
-  check('back on the title screen the pack is chasing again', await until(page, () => { const w = window.__ldn.world; return window.__ldn.state === 'menu' && w.traffic.vehicles.filter(v => v.chaser).length === 3 && w.bike.showOff; }, 8000));
+  check('back on the title screen the pack is chasing again', await until(page, () => { const w = window.__ldn.world; return window.__ldn.state === 'menu' && w.traffic.vehicles.filter(v => v.chaser).length === 3 && w.mode === 'attract' && Math.abs(w.bike.slide) < 0.05; }, 8000));
   await ctx.close();
 }
 

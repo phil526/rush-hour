@@ -59,12 +59,13 @@ export class CameraController {
     chaseLook.set(pose.x, pose.y, pose.z);
 
     // ---- title screen view (design C on art sheet 19): low in the road ahead of the rider, looking back up at him
-    // as he skids towards the camera with the traffic on his tail. Portrait screens need the rider between the
-    // logo and the buttons; wide ones sit further back.
+    // as he pedals straight at the camera with the traffic on his tail (he skidded sideways here in 0.9.0; Philip
+    // asked for a straight line). The camera is almost dead ahead of him, so the bike reads as coming straight on.
+    // Portrait screens need the rider between the logo and the buttons; wide ones sit further back.
     const sway = Math.sin(time * 0.35);
-    world.path.pose(p.s + lerp(5.6, 6.6, wide), 0.9 + sway * 0.35, 0.8 + Math.cos(time * 0.27) * 0.08, pose);
+    world.path.pose(p.s + lerp(5.6, 6.6, wide), p.x + 0.3 + sway * 0.2, 0.8 + Math.cos(time * 0.27) * 0.08, pose);
     menuPos.set(pose.x, pose.y, pose.z);
-    world.path.pose(p.s - 3, p.x - 0.7, lerp(0.95, 1.2, wide), pose);
+    world.path.pose(p.s - 3, p.x - 0.1, lerp(0.95, 1.2, wide), pose);
     menuLook.set(pose.x, pose.y, pose.z);
 
     this.menuBlend = damp(this.menuBlend, this.menuMode ? 1 : 0, this.menuMode ? 3 : 3.2, dt);

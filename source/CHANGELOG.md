@@ -2,6 +2,28 @@
 
 Newest first. Dates are UK dates.
 
+## 0.9.1 (28 November 2026): the rider rides straight on the home screen
+
+Philip said (16:05): "fix the home screen. The player's not cycling in a
+straight line. It's kind of like they're to the side."
+
+- **Home screen.** The rider no longer holds a sideways skid there. He pedals
+  in a straight line down the middle of the road, both feet on the pedals,
+  with the cab, the van and the bus still on his tail, and the camera sits
+  almost dead ahead of him so he is seen coming straight on. (Sheet 19's
+  design C shows a skid; this is Philip's correction to it.)
+- **Not changed.** Where the rider sits on the bike. Philip first seemed to
+  ask for him to sit further back, then said no: what he had seen was the taxi
+  driver leaning out of the cab right behind the rider, which looks like a
+  passenger on the back of the bike. He has asked whether a model can be made
+  for that; the choice (a passenger, proper driver models, or just moving the
+  taxi) is with him.
+- **Tests.** 43 game tests (the title screen test now checks a straight line)
+  and 177 browser checks (1 new: the camera is ahead of the rider, not to the
+  side). Only the sections that touch the home screen were re-run for this
+  release (43 checks on the build, and again on the artifact page); the other
+  sections passed on 0.9.0 and their code is unchanged.
+
 ## 0.9.0 (28 November 2026): new title screen, animated logo, arcade buttons; soak the bus queue
 
 Philip answered the three idea sheets (14:12): "i agree with your

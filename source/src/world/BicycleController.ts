@@ -30,9 +30,6 @@ export class BicycleController {
   skidDir = 1;         // which way the current (or last) skid went
   pedalling = true;
   sprint = 0;          // 0..1: out of the saddle, pedalling hard (the pedal button)
-  /** Title screen: hold a long skid with a foot down, whatever the brake is doing. */
-  showOff = false;
-  private clock = 0;
   private kick = 0;    // 1 just after a landing, falling to 0: the back end steps out and comes back
   private wasGrounded = true;
   private wasBraking = false;
@@ -41,15 +38,14 @@ export class BicycleController {
     this.wheelAngle = 0; this.crankAngle = 0; this.steer = 0; this.lean = 0; this.pitch = 0;
     this.barspin = 0; this.whip = 0; this.spin = 0; this.pedalling = true;
     this.flip = 0; this.superman = 0; this.slide = 0; this.skid = 0; this.footDown = 0; this.rearAngle = 0; this.skidDir = 1;
-    this.kick = 0; this.wasGrounded = true; this.wasBraking = false; this.sprint = 0; this.showOff = false; this.clock = 0;
+    this.kick = 0; this.wasGrounded = true; this.wasBraking = false; this.sprint = 0;
   }
 
   update(dt: number, p: PlayerController): void {
     this.wheelAngle = (this.wheelAngle + (p.speed / WHEEL_RADIUS) * dt) % TAU;
 
     // pedal while rolling on the ground and not braking or ducking
-    this.clock += dt;
-    this.pedalling = p.alive && p.grounded && !p.braking && !p.crouching && !this.showOff;
+    this.pedalling = p.alive && p.grounded && !p.braking && !p.crouching;
     this.sprint = damp(this.sprint, this.pedalling && p.sprinting ? 1 : 0, 9, dt);
     if (this.pedalling) this.crankAngle = (this.crankAngle + (4.5 + p.speed * 0.28) * (1 + this.sprint * 0.7) * dt) % TAU;
     else {
@@ -89,8 +85,6 @@ export class BicycleController {
       turn = 1.3; scrub = p.grounded ? clamp(p.speed / 7, 0, 1) : 0; locked = true;
     } else if (p.grounded) {
       if (p.braking && moving) { turn = 0.5; scrub = 0.85; locked = true; }
-      // the title screen's pose: a long skid that never quite ends
-      if (this.showOff) { turn = 0.56 + Math.sin(this.clock * 1.7) * 0.08; scrub = 0.9; locked = true; }
       if (this.kick > 0 && moving) {
         // the back end swings out and wags back into line
         turn += 0.8 * this.kick * Math.cos((1 - this.kick) * 6.5);
@@ -99,7 +93,7 @@ export class BicycleController {
     }
     this.slide = damp(this.slide, turn * this.skidDir, p.alive ? 13 : 7, dt);
     this.skid = damp(this.skid, scrub, 16, dt);
-    this.footDown = damp(this.footDown, p.alive && p.grounded && ((p.braking && moving) || this.showOff) ? 1 : 0, 11, dt);
+    this.footDown = damp(this.footDown, p.alive && p.grounded && p.braking && moving ? 1 : 0, 11, dt);
     if (!locked) this.rearAngle = (this.rearAngle + (p.speed / WHEEL_RADIUS) * dt) % TAU;
   }
 }

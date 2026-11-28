@@ -207,7 +207,8 @@ middle; active power-ups under the hearts.
 Touch devices get round PEDAL, BRAKE and HOP buttons (HOP turns into TRICK in
 the air). Since 0.9.0 every button is in the arcade style Philip chose (sheet
 21, set B): chunky, slanted, yellow with a navy outline, red while pressed.
-The title screen (0.9.0, sheet 19 design C) shows the rider skidding towards
+The title screen (0.9.0, sheet 19 design C; since 0.9.1 he pedals in a
+straight line, not a skid) shows the rider riding towards
 the camera with a cab, a van and a bus on his tail, under the animated logo
 (sheet 20 storyboard 1: it skids in, HOUR slams down, the wheel spins). The first three runs teach lane change, hop and duck one at a time.
 Menus: main menu, how to play, settings (sound, music, speed effects, graphics, swipe length,
