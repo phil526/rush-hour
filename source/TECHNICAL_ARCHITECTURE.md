@@ -142,8 +142,9 @@ code-made art. The single file is 10.4 MB. Real frame rates are unknown.
 
 ## Saving
 
-One JSON object under `ldnrush.save.v1`: bests, totals, coin wallet, unlock
-lists (groundwork), settings and key bindings. Loading merges over defaults, so
+One JSON object under `ldnrush.save.v1`: bests, totals, coin wallet, the
+leaderboard (0.13.0), unlock lists (groundwork), settings (with the last
+initials) and key bindings. Loading merges over defaults, so
 new fields can be added without breaking old saves. If storage is unavailable
 the game still runs and Settings says so.
 
@@ -151,11 +152,42 @@ the game still runs and Settings says so.
 
 | Command | What it covers |
 | --- | --- |
-| `npm test` | 43 tests. 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
-| `npm run e2e` | 254 browser checks (50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
+| `npm test` | 51 tests. 8 for the leaderboard's rules (0.13.0, `tests/board.test.ts`). 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
+| `npm run e2e` | 306 browser checks (44 for the leaderboard and 6 for the marked holes in the road, 0.13.0; 50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
 | `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole nine minutes |
 | `node scripts/pages.mjs && node scripts/pages-check.mjs` | The GitHub Pages build: 9 checks, served from a `/rush-hour/` sub-folder like the real site. It boots, has a manifest and icons, registers its service worker, and starts a run again with the network off |
 | `E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html` | The same checks on the artifact page under a strict content security policy |
+
+## Added in 0.13.0: leaderboard, marked holes
+
+**Leaderboard.** `SaveData.board` holds the player's own lines only
+(`BoardEntry`: name, score, distance, time), best first, ten at most.
+`HOUSE_SCORES` in `SaveSystem.ts` are constants, merged in when the table is
+shown (`leaderboard()`), so they can be retuned without touching anyone's
+save. `rankFor(score)` says where a score would come (a player's score level
+with a house score goes above it; level with one of the player's own goes
+below it). `GameStateManager.endRun()` asks for the rank and, if there is
+one, calls `addScore()` at once under `settings.name` (or AAA), then hands
+the line to `UIManager.gameOver()`. The initials screen edits that same
+object and saves again. `load()` drops malformed lines and, for a save with
+no `board`, turns `best` into one line named YOU.
+
+**Initials.** `UIManager.entry` (`chars`, `slot`; slot 3 is the OK button)
+exists while the game over screen is asking. Three ways in, one state:
+`InputManager.typing` (a new hook: while it is set every key press goes to
+it and none steers, pauses or starts a run) feeds `entryKey`; clicks and
+taps on the arrows go to `entryClick`; `padNav` hands the controller to
+`entryNav` before any menu highlight logic. The Enter that keeps the
+initials is `preventDefault`ed, which is how the game's own Enter handler
+knows not to start the next run with the same press.
+
+**Marked holes.** `EntityViews.makeHazard()` wraps the model of a ground
+obstacle (`GROUND_IDS`) in a group with a flat frame of warning stripes
+(`THREE.ShapeGeometry`, a rectangle with a hole, texture coordinates in
+metres; one geometry per kind, one unlit material) and a sprite
+(`makeHazardSignTexture()` in `extras.ts`). The update loop fades the sprite
+in from `HAZARD.from` metres and out by `HAZARD.gone`, and bobs it. A hole
+smashed during a Rush leaves its paint and sign behind (hidden).
 
 ## Added in 0.12.0: controller, television, Xbox
 
@@ -304,7 +336,8 @@ the event `soak { s, x, count, from }` is emitted. `World` scores it
 (`ScoreSystem.addSoak`), and `GameStateManager` throws the water
 (`Effects.water`, an instanced mesh of 64 drops on ballistic arcs), sets
 `slow` (the simulation step is scaled by `CFG.busStops.slowScale` for
-`slowTime` seconds; views and audio keep real time) and calls
+`slowTime` seconds; since 0.13.0 `slowTime` is 0, so there is no slow
+motion, and the water's flight time is `CFG.busStops.wave`) and calls
 `CameraController.glance(-1, …)`. `EntityViews` draws one shelter per stop
 (`LDN_Kit_Street` / `LDN_Prop_BusStop`, or a code-made stand-in with models
 off).

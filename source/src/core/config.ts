@@ -1,7 +1,7 @@
 // Central tuning values. Everything gameplay-related that is likely to be
 // adjusted during play-testing lives here so it can be changed in one place.
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 export const GAME_NAME = 'Rush Hour';
 
 export const CFG = {
@@ -105,8 +105,12 @@ export const CFG = {
     puddle: 9,             // length of the puddle in the gutter, metres (the obstacle `gutter`)
     ahead: 7.5,            // the queue stands this far beyond the puddle's middle (just past its far end), so it is still in view when the wave hits
     soak: 60,              // points for each person soaked
-    slowTime: 0.6,         // seconds of slow motion as the wave lands, so the soaking can be seen
-    slowScale: 0.3,        // how slow
+    wave: 0.6,             // seconds the sheet of water takes to reach the queue (looks only)
+    glance: 0.5,           // seconds the camera looks across at the queue
+    // Philip (29 November 2026): soaking the queue must not slow the rider down. Until 0.13.0 the game dropped into
+    // slow motion for 0.6 s as the wave landed. A time above 0 here brings that back.
+    slowTime: 0,           // seconds of slow motion as the wave lands (0 = none)
+    slowScale: 0.3,        // how slow, when there is any
   },
   traffic: {
     firstZone: 260,

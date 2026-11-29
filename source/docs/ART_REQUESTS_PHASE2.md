@@ -569,6 +569,38 @@ words ("OI!", "WATCH IT!" and so on) are set by the game in red italic capitals.
 
 ---
 
+## 20. Road hazard warnings, and a pothole that is not a puddle
+
+Added 29 November 2026 (version 0.13.0). Philip said the things in the road
+that cost a life "need to be better telegraphed or a better image to be used
+for them to make them not look like ordinary in the pavement". The game now
+marks the pothole, the missing manhole cover and the open drain with warning
+stripes and a floating HOP sign, both drawn in code as a stopgap. This sheet
+would replace them with proper artwork.
+
+**ChatGPT prompt**
+
+> Create a game asset sheet of four items for my mobile game Rush Hour, in the style of the attached concept art. Arrange them in one row with clear space between them, on a plain light grey background:
+>
+> 1. A floating warning marker: a chunky red-bordered white warning triangle with a bold dark navy exclamation mark, and hanging under it a small slanted yellow plate with the word "HOP" in bold dark navy italic capitals. Thick dark navy outline, glossy arcade style.
+> 2. A pothole seen from above at an angle: a jagged hole in dark grey tarmac with broken, cracked edges, crumbled chunks of tarmac around the rim and a black, dry, deep-looking centre. No water in it.
+> 3. The same pothole ringed with a rough circle of bright yellow spray paint, as road crews mark them.
+> 4. A strip of yellow and black diagonal warning stripes, painted flat on tarmac, slightly worn.
+>
+> Stylised 3D game props, saturated colours, soft even studio lighting, readable at small size. No other text, no logos. Landscape image, high resolution.
+
+**Blender specification** (`LDN_Obstacle_Pothole`, replacing the one from
+sheet B, and `LDN_FX_HazardSign`)
+
+- Pothole: the same footprint as now (1.3 m long, 1.7 m wide, nothing above
+  0.12 m), 400 triangles, a dry black centre and broken edges, no water
+  material. Origin on the ground at the centre.
+- Sign: cut out of the sheet as `ldn_ui_hazard_hop.png`, 256 x 320 with a
+  transparent background, for the sprite the game already floats over each
+  hole.
+
+---
+
 ## What Claude does when art arrives
 
 1. Saves the approved sheet in `art/reference/`.

@@ -41,6 +41,9 @@ const SCENES = {
   angry: { setup: w => {}, when: w => w.pedestrians.pedestrians.some(q => q.shouting && q.state === 'stand' && q.s - w.player.s < 7.5 && q.s - w.player.s > 4) },
   // 0.11.0: a line of coins close to the camera, to look at their polished finish
   coins: { setup: w => {}, when: w => w.player.s > 60 && w.coins.active.filter(c => c.s - w.player.s > 3 && c.s - w.player.s < 14).length >= 3 },
+  // 0.13.0: the things in the road that cost a heart (pothole, missing manhole cover, open drain) beside a harmless puddle, to compare how they read
+  hazards: { setup: w => {}, when: w => { if (w.player.s > 150 && !w.__r && w.player.grounded) { w.__r = w.player.s; w.collisions.test = () => null; w.obstacles.place('pothole', w.__r + 24, 0); w.obstacles.place('puddle', w.__r + 24, 1); w.obstacles.place('manhole', w.__r + 24, 2); w.obstacles.place('drain', w.__r + 33, 1); } return w.__r && w.player.s > w.__r + 12; } },
+  hazardsFar: { setup: w => {}, when: w => { if (w.player.s > 150 && !w.__r && w.player.grounded) { w.__r = w.player.s; w.collisions.test = () => null; w.obstacles.place('pothole', w.__r + 44, 0); w.obstacles.place('puddle', w.__r + 44, 1); w.obstacles.place('manhole', w.__r + 44, 2); w.obstacles.place('drain', w.__r + 56, 1); } return w.__r && w.player.s > w.__r + 12; } },
   smash: { setup: w => {}, when: w => { if (w.player.s > 200 && !w.__r) { w.__r = 1; w.powerups.activate('rush'); w.obstacles.place('skip', w.player.s + 20, w.player.lane); w.__n = w.score.smashes; } return w.__r && w.score.smashes > w.__n; } },
 };
 const sc = SCENES[scene];

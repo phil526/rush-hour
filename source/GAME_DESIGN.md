@@ -55,11 +55,11 @@ character sheet, and since 0.6.0 his BMX is a Blender model from the BMX sheet.
 | Kind | Obstacles | Answer |
 | --- | --- | --- |
 | Low | Traffic cones, construction barrier, fallen branch, delivery crates | Hop |
-| Ground | Open drainage grate, missing manhole cover, pothole | Hop |
+| Ground | Open drainage grate, missing manhole cover, pothole. Since 0.13.0 each is marked: yellow and black warning stripes painted round it and a warning triangle with a HOP plate floating above, visible from 120 m and fading as the rider arrives | Hop |
 | Overhead | Low scaffolding | Duck |
 | Solid | Skip, roadworks, bollards, market stall, stopped car, taxi, van, bus | Change lane |
 | Ramp | Wooden ramp with chevrons | Ride it for air |
-| Harmless | Large puddle | Splash only |
+| Harmless | Large puddle (never marked: anything without stripes and a sign is safe to ride through) | Splash only |
 | Moving | Oncoming bus, taxi, van, car in the right-hand lane | Keep out of that lane |
 
 ## Power-ups (new in 0.2.0)
@@ -123,8 +123,10 @@ spalsh pedestians waiting at a bus stop".
 - Ride through that puddle, on the ground, in the left-hand lane, and a sheet
   of water flies from the wheel over the queue. They jump, turn on the rider
   and shout (their own lines: NOT AGAIN!, MY HAIR!, THIS IS A NEW SUIT! and
-  others). Time slows to about a third for 0.6 s and the camera glances at
-  the pavement so the moment can be seen.
+  others). The camera glances at the pavement for half a second. Until
+  0.13.0 time also slowed to about a third for 0.6 s; Philip asked for the
+  splash not to slow the rider down, so the game now carries on at full
+  speed.
 - It scores 60 points a person times the multiplier, and one step of combo.
   Each queue can only be soaked once.
 - It is free mischief: a puddle never costs a heart. Passing in another lane,
@@ -225,7 +227,12 @@ while it is in use. On an Xbox, or with `?tv`, the interface is drawn larger
 (page height over 720) and kept clear of the edges of the television, and
 the home screen tells the player to hold Menu and choose "Use game
 controls", without which Edge keeps the controller to itself.
-Menus: main menu, how to play, settings (sound, music, speed effects, graphics, swipe length,
+Leaderboard (0.13.0): a top ten kept on the device, opened from the home
+screen and shown on the game over screen beside the run. A run that makes
+it asks for three initials (letters and digits), remembered for next time.
+It starts with ten house scores from 1,000 (CAT) to 50,000 (BUS). Online
+tables are not built: Philip chose "On each device for now".
+Menus: main menu, leaderboard, how to play, settings (sound, music, speed effects, graphics, swipe length,
 3D models, keyboard controls, reset progress), pause, game over (now with
 top speed and smashes).
 

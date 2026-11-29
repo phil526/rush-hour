@@ -5,6 +5,15 @@ same change as the work.
 
 ## Waiting on Philip
 
+- [ ] Try the leaderboard (0.13.0): are the house scores (1,000 to 50,000)
+      the right height, are three initials right, and should it go online
+      (one shared table) later? That needs a small free database service he
+      signs up for.
+- [ ] Look at the marked holes (0.13.0): are the stripes and the HOP sign
+      clear enough, too much, or would he rather have a new pothole model
+      that does not look like water (a ChatGPT sheet, then Blender)?
+- [ ] The bus stop splash (0.13.0): I read "it doesn't slow you down" as
+      "remove the slow motion". Say if he meant the opposite.
 - [ ] Try 0.12.0 on the Xbox (Edge, https://phil526.github.io/rush-hour/):
       hold Menu and choose "Use game controls", hold View for full screen.
       Does it load, does the controller work in the menus and in a run, is
@@ -21,8 +30,8 @@ same change as the work.
       right size, can you see her face well enough, should she do more than
       wave, and should she appear anywhere else (game over screen, a run)?
 - [ ] Look at 0.9.0: the new title screen and logo animation, the arcade
-      buttons, and the bus stop soaking. Is the half second of slow motion
-      good or annoying? Are bus stops too rare or too common?
+      buttons, and the bus stop soaking (its slow motion was removed in
+      0.13.0). Are bus stops too rare or too common?
 - [ ] Try the pedal button (0.8.0): is 30% faster right, should it cost
       stamina, and does PEDAL sit well under the thumb?
 - [ ] Play 0.7.0 and say whether the people are small enough and angry enough,
@@ -90,6 +99,18 @@ same change as the work.
 
 ## Later
 
+- [ ] Make the 17 time-based browser checks steadier on a slow machine: on
+      Philip's PC (29 November 2026, 0.13.0) they failed while passing in the
+      cloud (Desktop knocks 3, landscape scripted rider 1, rush/shield/driver
+      shout 3, placeholder blink and crossing shouts 4, vehicles are Blender
+      models 1, music placeholder beat 1, driver fist/sister wave/hopped off
+      3, controller held duck 1). Wait on event counters, not on time.
+
+- [ ] An online leaderboard, if Philip wants one (he chose the device for
+      now): a small hosted database, signed scores, the same table screen.
+- [ ] A painted warning sign and a pothole model that does not read as a
+      puddle, to replace the code-made sign and stripes.
+
 - [ ] Let the controller's buttons be changed in Settings, and show the
       controller's buttons there on a television instead of the keyboard's.
 - [ ] Controller rumble on a knock (`vibrationActuator`), once the game has
@@ -103,6 +124,18 @@ same change as the work.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Done in 0.13.0
+
+- [x] Philip (29 November, 19:37): "This game needs a leaderboard." Top ten
+      on the device, initials by keys, touch or controller, house scores,
+      shown from the home screen and on game over. 45 browser checks, 8
+      rule tests.
+- [x] Philip (19:49): the splash "doesn't slow you down": slow motion at the
+      bus stop removed.
+- [x] Philip (19:49): the puddles that cost a life "need to be better
+      telegraphed": warning stripes and a HOP sign on the pothole, the
+      manhole and the drain. 7 browser checks.
 
 ## Done in 0.12.0
 

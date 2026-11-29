@@ -6,7 +6,7 @@ import './ui.css';
 import { VERSION } from '../core/config';
 import { POWERUPS, POWERUP_IDS, type PowerUpId } from '../world/PowerUpManager';
 import { powerUpIconUrl } from '../render/extras';
-import type { RunResult, SaveSystem, QualitySetting } from '../core/SaveSystem';
+import { NAME_CHARS, cleanName, type BoardEntry, type RunResult, type SaveSystem, type QualitySetting } from '../core/SaveSystem';
 import type { GameState } from '../core/types';
 import { ACTIONS, DEFAULT_BINDINGS, PAD_LABELS, keyLabel, type Action, type InputManager, type PadNav } from '../input/InputManager';
 import { logoSvg } from './logo';
@@ -27,7 +27,7 @@ export interface UICallbacks {
   logoIn(): void;
 }
 
-type Panel = 'none' | 'settings' | 'how';
+type Panel = 'none' | 'settings' | 'how' | 'board';
 
 const HEART = '<svg viewBox="0 0 26 24"><path d="M13 22.3 3.2 12.6C.6 10 .6 5.8 3.2 3.3c2.5-2.5 6.6-2.5 9.1 0l.7.7.7-.7c2.5-2.5 6.6-2.5 9.1 0 2.6 2.5 2.6 6.7 0 9.3L13 22.3z" fill="#e4002b" stroke="#fff" stroke-width="2"/></svg>';
 const fmt = (n: number) => Math.floor(n).toLocaleString('en-GB');
@@ -61,6 +61,10 @@ export class UIManager {
   private padEl: HTMLElement | null = null;
   private padKey = '';
   private noteEl!: HTMLElement;
+  /** The leaderboard screen, the last run as the game over screen shows it, and the initials being entered. */
+  private boardEl!: HTMLElement;
+  private overRun: { r: RunResult; records: { newBestScore: boolean; newBestDistance: boolean }; placed: { rank: number; entry: BoardEntry } | null } | null = null;
+  private entry: { chars: string[]; slot: number } | null = null;
 
   constructor(parent: HTMLElement, private save: SaveSystem, private input: InputManager, private cb: UICallbacks) {
     this.root = document.createElement('div');
@@ -167,6 +171,7 @@ export class UIManager {
         <div class="menu-foot">
           <div class="tip">Beat the London traffic</div>
           <button class="btn primary" data-a="play">${ICON.play}<span>PLAY</span></button>
+          <button class="btn" data-a="board">${ICON.cup}<span>Leaderboard</span></button>
           <div class="btn-row"><button class="btn" data-a="how">${ICON.book}<span>How to play</span></button><button class="btn" data-a="settings">${ICON.gear}<span>Settings</span></button></div>
           <div class="xbox-tip hidden"><b>Xbox:</b> hold the Menu button <i>☰</i> and choose <b>Use game controls</b> to play with the controller. Hold the View button <i>⧉</i> for full screen.</div>
           <div class="note">Prototype ${VERSION} · Camden test street<br>Temporary placeholder art and sound</div>
@@ -177,7 +182,7 @@ export class UIManager {
     this.walletEl = this.menu.querySelector('.wallet .n')!;
     this.logoEl = this.menu.querySelector('.logo-svg')!;
     this.noteEl = this.menu.querySelector('.xbox-tip')!;
-    this.wire(this.menu, { play: () => this.cb.play(), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
+    this.wire(this.menu, { play: () => this.cb.play(), board: () => this.openPanel('board'), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
 
     // ---- pause
     this.pauseEl = this.el(`
@@ -196,7 +201,8 @@ export class UIManager {
     // ---- game over
     this.over = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
     this.root.appendChild(this.over);
-    this.wire(this.over, { restart: () => this.cb.restart(), menu: () => this.cb.toMenu() });
+    this.wire(this.over, { restart: () => this.cb.restart(), menu: () => this.cb.toMenu(), ok: () => this.entryDone() });
+    this.over.addEventListener('click', e => this.entryClick(e));
 
     // ---- settings and how to play (shared by menu and pause)
     this.settingsEl = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
@@ -205,6 +211,9 @@ export class UIManager {
     this.howEl = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
     this.root.appendChild(this.howEl);
     this.wire(this.howEl, { back: () => this.closePanel() });
+    this.boardEl = this.el(`<div class="screen dim hidden"><div class="panel"></div></div>`);
+    this.root.appendChild(this.boardEl);
+    this.wire(this.boardEl, { back: () => this.closePanel() });
 
     this.fpsEl = this.el('<div class="fps hidden"></div>');
     this.root.appendChild(this.fpsEl);
@@ -235,6 +244,7 @@ export class UIManager {
     this.root.classList.toggle('pad', this.padMode);
     if (this.state === 'playing') { this.refreshControls(); const h = this.last.hint; this.last.hint = ''; this.setHint(h); }
     if (this.panel === 'how') this.renderHow();
+    if (this.entry) this.renderOver();
     this.syncFocus();
   }
 
@@ -242,6 +252,7 @@ export class UIManager {
   private get padScope(): HTMLElement | null {
     if (this.panel === 'settings') return this.settingsEl;
     if (this.panel === 'how') return this.howEl;
+    if (this.panel === 'board') return this.boardEl;
     return this.state === 'menu' ? this.menu : this.state === 'paused' ? this.pauseEl : this.state === 'gameover' ? this.over : null;
   }
 
@@ -266,7 +277,7 @@ export class UIManager {
   /** Put the highlight back after a screen was shown or redrawn: on the same button if it is still there, else the main one. */
   private syncFocus(): void {
     const scope = this.padScope;
-    if (!scope || !this.padMode) { this.setFocus(null); return; }
+    if (!scope || !this.padMode || this.entry) { this.setFocus(null); return; }       // entering initials has its own highlight
     const all = this.padButtons(scope);
     const same = this.padKey ? all.find(b => UIManager.keyOf(b) === this.padKey) : undefined;
     const main = scope.querySelector('.btn.primary') as HTMLElement | null;
@@ -282,6 +293,7 @@ export class UIManager {
   padNav(dir: PadNav): void {
     const scope = this.padScope;
     if (!scope || scope.classList.contains('locked')) return;
+    if (this.entry) { this.entryNav(dir); return; }
     if (dir === 'back') {
       if (this.panel !== 'none') { this.cb.click(); this.closePanel(); }
       else if (this.state === 'paused') { this.cb.click(); this.cb.resume(); }
@@ -331,6 +343,8 @@ export class UIManager {
     this.over.classList.toggle('hidden', state !== 'gameover');
     this.settingsEl.classList.add('hidden');
     this.howEl.classList.add('hidden');
+    this.boardEl.classList.add('hidden');
+    if (state !== 'gameover') this.entryEnd();
     if (state !== 'boot') this.boot.classList.add('gone');
     if (state === 'menu') { this.refreshBest(); this.playLogo(); }
     if (state === 'playing') this.refreshControls();
@@ -376,6 +390,7 @@ export class UIManager {
     this.panelFrom = this.state;
     this.panel = p;
     this.menu.classList.add('hidden'); this.pauseEl.classList.add('hidden');
+    if (p === 'board') { this.boardEl.classList.remove('hidden'); this.renderBoard(); }
     if (p === 'settings') { this.settingsEl.classList.remove('hidden'); this.renderSettings(); }
     if (p === 'how') { this.howEl.classList.remove('hidden'); this.renderHow(); }
     this.padKey = '';
@@ -432,6 +447,7 @@ export class UIManager {
       <p>Tricks, clean hops and close calls with oncoming traffic build your combo. The combo raises the score multiplier up to x5. A knock, or leaving it too long, drops it. Every ramp throws you into a backflip, a superman or a front flip by itself, and leaves time for one more trick of your own.</p>
       <p>Oncoming buses, taxis and cars use the right-hand lane. A red warning shows when one is close. Nobody in this traffic is pleased to see you.</p>
       <p>A long puddle by the left-hand kerb means a bus stop. Ride through it and everyone waiting gets soaked: 60 points each, and they will tell you about it.</p>
+      <p>A run in the top ten goes on the leaderboard under three initials. The table is kept on this device and starts with ten house scores to knock off, from the cat on 1,000 to the bus driver on 50,000.</p>
       <p>People step out at zebra crossings. They will leap out of your way and tell you what they think of you. Hold the brake through a crossing and you get a Gave way bonus instead of an earful.</p>
       <h3>Power-ups</h3>
       <div class="how pu">
@@ -517,29 +533,171 @@ export class UIManager {
   }
 
   // ---------------------------------------------------------------- game over
-  gameOver(r: RunResult, records: { newBestScore: boolean; newBestDistance: boolean }): void {
-    const b = this.save.data.best;
-    const badge = records.newBestScore ? '<div class="badge">New best score</div>' : records.newBestDistance ? '<div class="badge">New best distance</div>' : '';
-    this.over.firstElementChild!.innerHTML = `
-      <h2>Wiped out!</h2>
-      ${badge}
-      <div><div class="stat-big">${fmt(r.score)}</div><div class="stat-label">Score</div></div>
-      <div class="stats">
-        <div>${fmt(r.distance)} m<small>Distance</small></div>
-        <div>${fmt(r.coins)}<small>Coins</small></div>
-        <div>${fmt(r.tricks)}<small>Tricks</small></div>
-        <div>x${r.multiplier}<small>Best multiplier</small></div>
-        <div>${Math.round((r.topSpeed ?? 0) * 2.237)} mph<small>Top speed</small></div>
-        <div>${fmt(r.smashes ?? 0)}<small>Smashes</small></div>
-      </div>
-      <p style="text-align:center">Best score ${fmt(b.score)} · Best distance ${fmt(b.distance)} m</p>
-      <button class="btn primary" data-a="restart">${ICON.again}<span>RIDE AGAIN</span></button>
-      <button class="btn" data-a="menu">${ICON.home}<span>Main menu</span></button>`;
+  gameOver(r: RunResult, records: { newBestScore: boolean; newBestDistance: boolean }, placed: { rank: number; entry: BoardEntry } | null = null): void {
+    this.overRun = { r, records, placed };
+    // a run on the leaderboard: initials first. They start as the ones used last time, and then OK is already
+    // chosen, so that one press keeps them
+    this.entryEnd();
+    if (placed) {
+      const known = !!this.save.data.settings.name;
+      this.entry = { chars: placed.entry.name.split(''), slot: known ? 3 : 0 };
+      this.input.typing = e => this.entryKey(e);
+    }
+    this.renderOver();
     // a short lock so a swipe that was already under way cannot press a button
     this.over.classList.add('locked');
     setTimeout(() => this.over.classList.remove('locked'), 450);
     this.padKey = '';
     this.syncFocus();
+  }
+
+  private renderOver(): void {
+    const run = this.overRun;
+    if (!run) return;
+    const { r, records, placed } = run;
+    const panel = this.over.firstElementChild as HTMLElement;
+    const score = `<div><div class="stat-big">${fmt(r.score)}</div><div class="stat-label">Score</div></div>`;
+    panel.classList.toggle('wide', !this.entry);
+    if (this.entry && placed) {
+      const en = this.entry;
+      const how = this.padMode ? 'Up and down change a letter, A moves on' : this.touchMode ? 'Tap the arrows to change a letter' : 'Type them, or use the arrow keys, then Enter';
+      panel.innerHTML = `
+        <h2>Top ten!</h2>
+        <div class="badge">No. ${placed.rank} on the leaderboard</div>
+        ${score}
+        <p style="text-align:center">Enter your initials</p>
+        <div class="initials">${en.chars.map((c, i) => `
+          <div class="slot${i === en.slot ? ' on' : ''}" data-slot="${i}">
+            <button data-step="1" aria-label="Next letter">▲</button><b>${c}</b><button data-step="-1" aria-label="Previous letter">▼</button>
+          </div>`).join('')}
+        </div>
+        <p class="entry-how" style="text-align:center">${how}</p>
+        <button class="btn primary${en.slot === 3 ? ' entry-on' : ''}" data-a="ok"><span>OK</span></button>`;
+      return;
+    }
+    const b = this.save.data.best;
+    const badge = placed ? `<div class="badge">No. ${placed.rank} on the leaderboard</div>`
+      : records.newBestScore ? '<div class="badge">New best score</div>' : records.newBestDistance ? '<div class="badge">New best distance</div>' : '';
+    const table = this.save.leaderboard();
+    // level with a house score is enough; one of the player's own has to be beaten
+    const last = table[table.length - 1];
+    const need = placed ? '' : `<p style="text-align:center">${fmt(last.house ? last.score : last.score + 1)} gets you on the table</p>`;
+    panel.innerHTML = `
+      <div class="over-main">
+        <h2>Wiped out!</h2>
+        ${badge}
+        ${score}
+        <div class="stats three">
+          <div>${fmt(r.distance)} m<small>Distance</small></div>
+          <div>${fmt(r.coins)}<small>Coins</small></div>
+          <div>${fmt(r.tricks)}<small>Tricks</small></div>
+          <div>x${r.multiplier}<small>Best multiplier</small></div>
+          <div>${Math.round((r.topSpeed ?? 0) * 2.237)} mph<small>Top speed</small></div>
+          <div>${fmt(r.smashes ?? 0)}<small>Smashes</small></div>
+        </div>
+        <p style="text-align:center">Best score ${fmt(b.score)} · Best distance ${fmt(b.distance)} m</p>
+      </div>
+      <div class="over-board"><h3>Leaderboard</h3>${this.boardHtml(placed?.entry)}${need}</div>
+      <div class="over-btns">
+        <button class="btn primary" data-a="restart">${ICON.again}<span>RIDE AGAIN</span></button>
+        <button class="btn" data-a="menu">${ICON.home}<span>Main menu</span></button>
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------- leaderboard (0.13.0)
+  /** The top ten as a table. `mark` is the line to pick out (the run just finished). */
+  private boardHtml(mark?: BoardEntry | null): string {
+    return `<div class="board">${this.save.leaderboard().map((e, i) =>
+      `<div class="row${e === mark ? ' me' : ''}${e.house ? ' house' : ''}"><i>${i + 1}</i><b>${e.name}</b><span>${fmt(e.score)}</span><small>${fmt(e.distance)} m</small></div>`).join('')}</div>`;
+  }
+
+  private renderBoard(): void {
+    const mine = this.save.data.board.length;
+    this.boardEl.firstElementChild!.innerHTML = `
+      <h2>Leaderboard</h2>
+      ${this.boardHtml()}
+      <p style="text-align:center">${mine ? 'The ten best runs on this device.' : 'Ten house scores to beat. Get a run on the table and put your initials on it.'}</p>
+      ${this.save.available ? '' : '<p style="text-align:center">Saving is not available in this browser window, so the table will not be kept after you close it.</p>'}
+      <button class="btn" data-a="back">${ICON.back}<span>Back</span></button>`;
+  }
+
+  /** True while the game over screen is asking for initials. */
+  get entering(): boolean { return !!this.entry; }
+
+  private entryEnd(): void { this.entry = null; this.input.typing = null; }
+
+  private entryStep(slot: number, by: number): void {
+    const en = this.entry;
+    if (!en || slot < 0 || slot > 2) return;
+    const n = NAME_CHARS.length;
+    en.chars[slot] = NAME_CHARS[(NAME_CHARS.indexOf(en.chars[slot]) + by + n) % n];
+    en.slot = slot;
+    this.cb.click();
+    this.renderOver();
+  }
+
+  private entryMove(to: number): void {
+    const en = this.entry;
+    if (!en) return;
+    const slot = Math.max(0, Math.min(3, to));
+    if (slot !== en.slot) { en.slot = slot; this.cb.click(); this.renderOver(); }
+  }
+
+  /** Keep the initials: on the line that is already on the table, and for next time. */
+  private entryDone(): void {
+    const en = this.entry, placed = this.overRun?.placed;
+    if (!en || !placed) return;
+    const name = cleanName(en.chars.join(''));
+    placed.entry.name = name;
+    this.save.data.settings.name = name;
+    this.save.save();
+    this.entryEnd();
+    this.renderOver();
+    this.padKey = '';
+    this.syncFocus();
+  }
+
+  /** Mouse and touch: the arrows above and below each letter, or the letter itself to choose it. */
+  private entryClick(e: Event): void {
+    if (!this.entry) return;
+    const t = e.target as HTMLElement;
+    const slot = t.closest('[data-slot]') as HTMLElement | null;
+    if (!slot) return;
+    const i = Number(slot.dataset.slot);
+    const step = t.closest('[data-step]') as HTMLElement | null;
+    if (step) this.entryStep(i, Number(step.dataset.step));
+    else this.entryMove(i);
+  }
+
+  /** Keyboard: type the initials straight in, or use the arrows; Enter keeps them. */
+  private entryKey(e: KeyboardEvent): void {
+    const en = this.entry;
+    if (!en || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.over.classList.contains('locked')) { e.preventDefault(); return; }
+    const ch = e.key.length === 1 ? e.key.toUpperCase() : '';
+    if (ch && NAME_CHARS.includes(ch)) {
+      const slot = en.slot > 2 ? 0 : en.slot;          // typing with OK chosen starts the initials again
+      en.chars[slot] = ch; en.slot = slot + 1;
+      this.cb.click(); this.renderOver();
+    } else if (e.code === 'Enter' || e.code === 'NumpadEnter') { this.cb.click(); this.entryDone(); }
+    else if (e.code === 'Backspace' || e.code === 'ArrowLeft') this.entryMove(en.slot - 1);
+    else if (e.code === 'ArrowRight' || e.code === 'Tab') this.entryMove(en.slot + 1);
+    else if (e.code === 'ArrowUp') this.entryStep(en.slot, 1);
+    else if (e.code === 'ArrowDown') this.entryStep(en.slot, -1);
+    else return;
+    e.preventDefault();
+  }
+
+  /** Controller: up and down change the letter, left and right (or A and B) move along, A on OK keeps them. */
+  private entryNav(dir: PadNav): void {
+    const en = this.entry;
+    if (!en) return;
+    if (dir === 'up') this.entryStep(en.slot, 1);
+    else if (dir === 'down') this.entryStep(en.slot, -1);
+    else if (dir === 'left' || dir === 'back') this.entryMove(en.slot - 1);
+    else if (dir === 'right') this.entryMove(en.slot + 1);
+    else if (en.slot < 3) this.entryMove(en.slot + 1);
+    else { this.cb.click(); this.entryDone(); }
   }
 
   // ---------------------------------------------------------------- HUD

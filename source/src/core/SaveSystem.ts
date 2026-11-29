@@ -23,6 +23,30 @@ export interface Settings {
   music: boolean;           // the music track (or the fallback beat)
   musicQuiet: boolean;      // play the music at under half level
   speedFx: boolean;         // speed lines, camera tremble and flickering screen edges (off = calmer picture)
+  name: string;             // the initials last entered on the leaderboard ('' until the first time)
+}
+
+/** One line of the leaderboard (0.13.0). */
+export interface BoardEntry { name: string; score: number; distance: number; at: number; house?: boolean; }
+
+export const BOARD_SIZE = 10;
+/** Initials are three characters from this set, as on an arcade cabinet. */
+export const NAME_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+/**
+ * The scores the table starts with, so that there is something to beat from the first run: the game's own cast
+ * (the bus, cab and van drivers, the little sister, and London's wildlife). The lowest is within reach of a
+ * first run; the scripted rider reaches the top one at about two kilometres.
+ */
+export const HOUSE_SCORES: BoardEntry[] = ([
+  ['BUS', 50000, 2000], ['CAB', 35000, 1600], ['VAN', 25000, 1300], ['SIS', 18000, 1050], ['NAN', 12000, 800],
+  ['FOX', 8000, 600], ['COP', 5500, 450], ['TEA', 3500, 330], ['DOG', 2000, 220], ['CAT', 1000, 130],
+] as [string, number, number][]).map(([name, score, distance]) => ({ name, score, distance, at: 0, house: true }));
+
+/** Initials as the table shows them: three characters, capitals and digits only. */
+export function cleanName(raw: unknown): string {
+  const s = String(raw ?? '').toUpperCase().split('').filter(c => NAME_CHARS.includes(c)).join('').slice(0, 3);
+  return s.length === 3 ? s : s.padEnd(3, 'A');
 }
 
 export interface SaveData {
@@ -30,6 +54,7 @@ export interface SaveData {
   best: { score: number; distance: number; coins: number; multiplier: number };
   totals: { runs: number; coins: number; distance: number; tricks: number };
   wallet: number;           // coins available to spend (Phase 4)
+  board: BoardEntry[];      // the player's own lines on the leaderboard, best first (house scores are added when it is shown)
   unlocked: { districts: string[]; characters: string[]; bikes: string[] };
   settings: Settings;
 }
@@ -53,8 +78,9 @@ function defaults(): SaveData {
     best: { score: 0, distance: 0, coins: 0, multiplier: 1 },
     totals: { runs: 0, coins: 0, distance: 0, tricks: 0 },
     wallet: 0,
+    board: [],
     unlocked: { districts: ['camden'], characters: ['rider_01'], bikes: ['bmx_red'] },
-    settings: { sound: true, quality: 'auto', swipe: 1, bindings: structuredClone(DEFAULT_BINDINGS), hintsShown: 0, models: true, music: true, musicQuiet: false, speedFx: true },
+    settings: { sound: true, quality: 'auto', swipe: 1, bindings: structuredClone(DEFAULT_BINDINGS), hintsShown: 0, models: true, music: true, musicQuiet: false, speedFx: true, name: '' },
   };
 }
 
@@ -77,6 +103,14 @@ export class SaveSystem {
         unlocked: { ...d.unlocked, ...parsed.unlocked },
         settings: { ...d.settings, ...parsed.settings, bindings: { ...d.settings.bindings, ...parsed.settings?.bindings } },
       };
+      // the leaderboard: keep only well-formed lines; a save from before 0.13.0 has none, so its best run goes on
+      const lines = Array.isArray(parsed.board) ? parsed.board : null;
+      this.data.board = lines
+        ? lines.filter(e => e && Number.isFinite(e.score) && e.score > 0).map(e => ({ name: cleanName(e.name), score: Math.floor(e.score), distance: Math.floor(Number(e.distance) || 0), at: Number(e.at) || 0 }))
+        : this.data.best.score > 0 ? [{ name: 'YOU', score: Math.floor(this.data.best.score), distance: Math.floor(this.data.best.distance), at: 0 }] : [];
+      this.data.board.sort((a, b) => b.score - a.score);
+      this.data.board.length = Math.min(this.data.board.length, BOARD_SIZE);
+      if (this.data.settings.name) this.data.settings.name = cleanName(this.data.settings.name);
     } catch {
       this.available = false;
     }
@@ -99,6 +133,34 @@ export class SaveSystem {
     this.data.wallet += r.coins;
     this.save();
     return { newBestScore, newBestDistance };
+  }
+
+  /** The table as shown: the player's lines and the house scores together, best first, ten lines. */
+  leaderboard(): BoardEntry[] {
+    // sorting is stable, and the player's lines come first: level with a house score, the player is above it
+    return [...this.data.board, ...HOUSE_SCORES].sort((a, b) => b.score - a.score).slice(0, BOARD_SIZE);
+  }
+
+  /** Where a score would come on the table (1 is the top), or 0 if it would not be on it. */
+  rankFor(score: number): number {
+    if (!(score > 0)) return 0;
+    const table = this.leaderboard();
+    // a new score goes below the player's own equal scores (the earlier run keeps its place) but above a house score
+    let i = 0;
+    while (i < table.length && (table[i].score > score || (table[i].score === score && !table[i].house))) i++;
+    return i < BOARD_SIZE ? i + 1 : 0;
+  }
+
+  /** Put a run on the table under these initials. The line is returned so that the initials can still be changed. */
+  addScore(name: string, r: RunResult): BoardEntry {
+    const entry: BoardEntry = { name: cleanName(name), score: Math.floor(r.score), distance: Math.floor(r.distance), at: Date.now() };
+    const b = this.data.board;
+    let i = 0;
+    while (i < b.length && b[i].score >= entry.score) i++;
+    b.splice(i, 0, entry);
+    b.length = Math.min(b.length, BOARD_SIZE);
+    this.save();
+    return entry;
   }
 
   reset(): void {
