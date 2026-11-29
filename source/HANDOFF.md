@@ -234,7 +234,7 @@ cd /mnt/project-files/ldn-rush      # copy to local disk first; do not run npm o
 npm install
 npm test                            # 38 tests
 npm run build                       # dist/index.html
-npm run e2e                         # 151 browser checks, about 9 minutes (set CHROMIUM_PATH if Playwright cannot find a browser)
+npm run e2e                         # 306 browser checks, about 12 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
 ```
 
 To publish: `npm run build`, then

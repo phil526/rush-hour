@@ -99,6 +99,13 @@ same change as the work.
 
 ## Later
 
+- [ ] Make the 17 time-based browser checks steadier on a slow machine: on
+      Philip's PC (29 November 2026, 0.13.0) they failed while passing in the
+      cloud (Desktop knocks 3, landscape scripted rider 1, rush/shield/driver
+      shout 3, placeholder blink and crossing shouts 4, vehicles are Blender
+      models 1, music placeholder beat 1, driver fist/sister wave/hopped off
+      3, controller held duck 1). Wait on event counters, not on time.
+
 - [ ] An online leaderboard, if Philip wants one (he chose the device for
       now): a small hosted database, signed scores, the same table screen.
 - [ ] A painted warning sign and a pothole model that does not read as a

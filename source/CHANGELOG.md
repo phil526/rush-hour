@@ -45,8 +45,16 @@ to be used for them to make them not look like ordinary in the pavement."
   in code and are TEMPORARY: a painted sign, or a new pothole model that
   does not look like water, can replace them.
 - Tests: 51 simulation tests (8 new, the rules of the table); 306 browser
-  checks (45 new for the leaderboard at desktop, phone and television sizes,
-  7 for the marked holes; the bus stop checks now prove nothing slows down).
+  checks (44 new for the leaderboard at desktop, phone and television sizes,
+  6 for the marked holes; the bus stop checks now prove nothing slows down).
+- How it was tested: the whole suite was run once on Philip's Windows PC
+  (his choice for long runs): 51 of 51 simulation tests and 289 of 306
+  browser checks in 29 minutes. The 17 that failed there are all checks of
+  things that happen over time (knocks, shouts, waves, a held duck), and
+  every section they are in passes in full on the cloud machine, on the same
+  build. That points to the slow software drawing on the PC, not to the
+  game, but it is a reading, not a proof. Nothing has been tried on a phone,
+  a tablet or the Xbox.
 
 ## 0.12.0 (29 November 2026): the Xbox, a controller and a television
 
