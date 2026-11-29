@@ -152,10 +152,64 @@ the game still runs and Settings says so.
 | Command | What it covers |
 | --- | --- |
 | `npm test` | 43 tests. 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
-| `npm run e2e` | 204 browser checks (14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
+| `npm run e2e` | 254 browser checks (50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
 | `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole nine minutes |
 | `node scripts/pages.mjs && node scripts/pages-check.mjs` | The GitHub Pages build: 9 checks, served from a `/rush-hour/` sub-folder like the real site. It boots, has a manifest and icons, registers its service worker, and starts a run again with the network off |
 | `E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html` | The same checks on the artifact page under a strict content security policy |
+
+## Added in 0.12.0: controller, television, Xbox
+
+**Controller.** `InputManager.pollPad(now)` is called at the top of every
+frame by `GameStateManager.tick()`. It reads the first connected controller
+(a `standard` mapping is preferred) through `navigator.getGamepads()`; there
+are no gamepad events to rely on. Button numbers are in `PAD`. In a run
+(`enabled`) it sets the same one-shot `edge` flags the keyboard sets, and
+`padHold` (duck, brake, pedal), which `frame()` ORs into the held inputs, so
+the simulation knows nothing about controllers. Out of a run it sends
+`onPadNav('up' | 'down' | 'left' | 'right' | 'accept' | 'back')` and
+`onPadScroll(pixels)` to the interface. Details that matter:
+
+- The stick is a direction past 0.6 and lets go under 0.35 (no chatter).
+- The first touch (`woke`) only switches to controller mode; it moves nothing.
+- A held direction repeats in menus after 420 ms and then every 150 ms, but
+  only if it was also seen held on 8 (then 3) frames, so a slow machine does
+  not turn one press into two.
+- `padActive` is true from the first controller input until a key, the mouse
+  or a touch (`notPad()`); `onDevice` tells the interface either way.
+- Echo guard: if a mapped key arrived within 120 ms of the same controller
+  press (a browser turning the D-pad into arrow keys), the controller press
+  is ignored (`padDoubles` then stops the highlight flickering), and a key
+  within 120 ms of a controller action is ignored (`padJustActed`).
+- Held state is read after acting, so the A that starts a run is not a hop.
+
+**Controller menus** (`UIManager`). `padScope` is the screen in front
+(panel, else menu, pause or game over). `padNav` picks the next button
+spatially from the buttons' rectangles: it must lie in the pressed
+direction; the score is distance along plus a penalty for being off to the
+side (going up or down, a button that spans the current column has no
+penalty). With nothing further up or down, a long panel scrolls instead.
+The highlight is the class `padfocus`; `syncFocus()` restores it after a
+screen is redrawn, by the button's `data-` key, else on the primary button.
+
+**Television mode** (`GameOptions.tv`, on when the user agent contains
+"Xbox" or with `?tv`). `UIManager.setTv` adds the class `tv`: `.ui.tv` sets
+`zoom: var(--tv)` with `--tv` = page height / 720, between 1 and 2, and
+wider safe-area margins (the same `--sat` and friends the notch uses), and
+shows the note about "Use game controls". `Renderer.maxLines = 1080` caps
+the drawing buffer through `ratioCap`. Automatic graphics: Low when the
+user agent says "Xbox One", High on other televisions. `guardBack()` pushes
+a history entry and, on `popstate`, pushes it again and pauses (or sends
+`back` to the menus), so B in the browser's own controls cannot leave the
+page.
+
+**Loading message.** `index.html` holds, between `<!--preboot-->` marks, a
+styled "LOADING RUSH HOUR…" block, a small classic script that replaces it
+with the error text if the game throws while starting, and a `nomodule`
+script for browsers too old for the game. The `scriptLast` plugin in
+`vite.config.ts` moves the inlined game script from the head to the end of
+the body, so the message is painted before the 14 MB script has arrived.
+`scripts/artifact.mjs` copies the same block into the artifact page.
+`main.ts` removes `#preboot` once the game exists.
 
 ## Added in 0.9.0
 

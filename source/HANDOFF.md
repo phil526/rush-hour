@@ -4,10 +4,35 @@
 
 Read this first when picking the project up in a new session.
 
-## Where things stand (28 November 2026)
+## Where things stand (29 November 2026)
 
-Version 0.11.0 is built, tested in emulation and published (Claude link and
-GitHub Pages). It answers two requests from Philip on 28 November: (17:08)
+Version 0.12.0 is built, tested in emulation and published (Claude link and
+GitHub Pages). It answers Philip's request of 29 November (12:50):
+"optimise all my games to work on the edge browser on my xbox as well".
+
+- What Edge on an Xbox does (read on the web, NOT seen on a console): the
+  controller drives a pointer and B is Back until the player holds Menu and
+  chooses "Use game controls"; holding View is full screen; the Xbox setting
+  "Apps can add a border" (TV & display options > Video fidelity &
+  overscan) adds a border. The user agent is assumed to contain "Xbox"
+  ("Xbox One" on the old generation): if Philip says the television layout
+  did not appear, that assumption is wrong, and `?tv` is the way round it.
+- Controller: `InputManager.pollPad()` (buttons in `PAD`), menus in
+  `UIManager.padNav()`. Television: `GameOptions.tv`, `UIManager.setTv()`,
+  `.ui.tv` in `ui.css`, `Renderer.maxLines`. Back button:
+  `GameStateManager.guardBack()`. Loading message: `index.html` between the
+  `<!--preboot-->` marks, moved-script plugin `scriptLast` in
+  `vite.config.ts`. See "Added in 0.12.0" in `TECHNICAL_ARCHITECTURE.md`.
+- Tested only with a stand-in controller (`navigator.getGamepads` replaced)
+  in headless Chromium at 1920x1080 with an Xbox user agent: the e2e section
+  "Controller and television layout". The test browser draws a few frames a
+  second there, which is why the menu repeat counts frames as well as time.
+- The Elevens thread was chasing a white screen at the same time (cause not
+  known when this was written); a 14 MB script in the page's head, blank
+  until it has all arrived, is one way to get one, and is fixed here.
+- Waiting on Philip: to try it on the Xbox and say what he sees.
+
+Before that, version 0.11.0 answered two requests from Philip on 28 November: (17:08)
 "We need character models for the angry passengers hanging outside the car.
 So the guys outside the van or the taxi both need, and also the bus driver,
 all need character models." (his card pick, 17:10: "The three you named,
@@ -148,7 +173,7 @@ Nothing has been confirmed on a real device yet.
 - Art requests for Philip (Claude Doc, 19 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
   (same content as `docs/ART_REQUESTS_PHASE2.md`; keep the two in step)
 - Source: `/mnt/project-files/ldn-rush/` (this folder)
-- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.11.0.html`
+- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.12.0.html`
   (earlier builds are kept beside it)
 - GitHub: Philip asked (28 November, 15:37) to push the game to GitHub. The
   repository is `phil526/rush-hour` (he created it at 15:53; pull request 1 with
@@ -297,6 +322,16 @@ a time, as a single paragraph.
   hit, if it does.
 
 ## Known limitations of 0.9.0
+
+The Xbox work (0.12.0) has never run on an Xbox. Unknowns: whether the
+browser's name really contains "Xbox" (the television layout depends on it;
+`?tv` forces it); whether Edge sends controller presses as keys as well
+(guarded against, untested for real); whether a 14 MB page loads within the
+console browser's memory; the frame rate; how much of the picture the
+television cuts off (the margin is about 3%); whether pressing View takes
+the controller away from the page, as some players report. The controller's
+buttons cannot be changed, Settings still lists only keyboard controls, and
+there is no rumble.
 
 The title screen, the logo's entrance, the arcade buttons and the bus stop
 soaking (0.9.0) have only been seen in still screenshots and as numbers. The

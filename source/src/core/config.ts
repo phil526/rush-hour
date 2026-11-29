@@ -1,7 +1,7 @@
 // Central tuning values. Everything gameplay-related that is likely to be
 // adjusted during play-testing lives here so it can be changed in one place.
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 export const GAME_NAME = 'Rush Hour';
 
 export const CFG = {

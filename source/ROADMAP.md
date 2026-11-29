@@ -1,6 +1,6 @@
 # Rush Hour: roadmap
 
-Status as of version 0.11.0 (28 November 2026). The game was renamed Rush Hour
+Status as of version 0.12.0 (29 November 2026). The game was renamed Rush Hour
 in version 0.2.0.
 Done = built and covered by a test. Part = built in a simple form. Not started
 = nothing in the game.
@@ -71,7 +71,18 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Final UI | Placeholder UI in the concept's layout |
 | Performance testing | Not started on real devices |
 | Bug fixing | Ongoing |
-| Deployment | Claude artifact published. GitHub Pages link waits for a repository |
+| Deployment | Claude artifact and GitHub Pages published |
+| Xbox (Edge browser), controller, television | Part (0.12.0): controller play and menus, television layout, loading message. Not tried on a real console |
+
+## Done in 0.12.0: "The Xbox, a controller and a television"
+
+Philip asked for his games to work in the Edge browser on his Xbox. Rush
+Hour can now be played and its menus worked with a controller, draws a
+larger interface clear of a television's edges, never draws more than 1080
+lines there, starts on Low graphics on an Xbox One, turns the browser's Back
+into a pause, and shows a loading message (and any start-up error) instead
+of a blank page. Tested with a stand-in controller in a desktop browser,
+not on a console.
 
 ## Done in 0.11.0: "Driver characters; a polished coin"
 

@@ -216,6 +216,15 @@ little sister standing on the back pegs, holding on behind his shoulders,
 peeking past him and waving now and then (she is on the home screen only and
 plays no part in a run), under the animated logo
 (sheet 20 storyboard 1: it skids in, HOUR slams down, the wheel spins). The first three runs teach lane change, hop and duck one at a time.
+Controller (0.12.0): left stick or D-pad changes lane, A or up hops and
+tricks, B or down ducks, X tricks, RT or RB pedals, LT or LB brakes, Y or
+Menu pauses. In menus the stick or D-pad moves a white highlight, A presses,
+B goes back, the right stick scrolls. The reminder strip, the first-run
+hints and How to play change their wording to the controller's buttons
+while it is in use. On an Xbox, or with `?tv`, the interface is drawn larger
+(page height over 720) and kept clear of the edges of the television, and
+the home screen tells the player to hold Menu and choose "Use game
+controls", without which Edge keeps the controller to itself.
 Menus: main menu, how to play, settings (sound, music, speed effects, graphics, swipe length,
 3D models, keyboard controls, reset progress), pause, game over (now with
 top speed and smashes).

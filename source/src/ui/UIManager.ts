@@ -8,7 +8,7 @@ import { POWERUPS, POWERUP_IDS, type PowerUpId } from '../world/PowerUpManager';
 import { powerUpIconUrl } from '../render/extras';
 import type { RunResult, SaveSystem, QualitySetting } from '../core/SaveSystem';
 import type { GameState } from '../core/types';
-import { ACTIONS, DEFAULT_BINDINGS, keyLabel, type Action, type InputManager } from '../input/InputManager';
+import { ACTIONS, DEFAULT_BINDINGS, PAD_LABELS, keyLabel, type Action, type InputManager, type PadNav } from '../input/InputManager';
 import { logoSvg } from './logo';
 import { ICON } from './icons';
 import portraitUrl from '../../assets/ui/ldn_ui_portrait_rider.jpg?url';
@@ -55,6 +55,12 @@ export class UIManager {
   private hintsActive = false;
   private resetArmed = false;
   showFps = false;
+  /** The television layout (an Xbox): see `setTv`. */
+  private tv = false;
+  /** The button a controller has highlighted, and how to find it again after its screen is redrawn. */
+  private padEl: HTMLElement | null = null;
+  private padKey = '';
+  private noteEl!: HTMLElement;
 
   constructor(parent: HTMLElement, private save: SaveSystem, private input: InputManager, private cb: UICallbacks) {
     this.root = document.createElement('div');
@@ -162,6 +168,7 @@ export class UIManager {
           <div class="tip">Beat the London traffic</div>
           <button class="btn primary" data-a="play">${ICON.play}<span>PLAY</span></button>
           <div class="btn-row"><button class="btn" data-a="how">${ICON.book}<span>How to play</span></button><button class="btn" data-a="settings">${ICON.gear}<span>Settings</span></button></div>
+          <div class="xbox-tip hidden"><b>Xbox:</b> hold the Menu button <i>☰</i> and choose <b>Use game controls</b> to play with the controller. Hold the View button <i>⧉</i> for full screen.</div>
           <div class="note">Prototype ${VERSION} · Camden test street<br>Temporary placeholder art and sound</div>
         </div>
       </div>`);
@@ -169,6 +176,7 @@ export class UIManager {
     this.bestEl = this.menu.querySelector('.best')!;
     this.walletEl = this.menu.querySelector('.wallet .n')!;
     this.logoEl = this.menu.querySelector('.logo-svg')!;
+    this.noteEl = this.menu.querySelector('.xbox-tip')!;
     this.wire(this.menu, { play: () => this.cb.play(), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
 
     // ---- pause
@@ -205,7 +213,111 @@ export class UIManager {
   }
 
   get panelOpen(): boolean { return this.panel !== 'none'; }
-  private get touchMode(): boolean { return this.input.touchSeen || matchMedia('(pointer: coarse)').matches; }
+  private get padMode(): boolean { return this.input.padActive; }
+  /** On a television nothing is a touch screen until a finger has actually touched it. */
+  private get touchMode(): boolean { return !this.padMode && (this.input.touchSeen || (!this.tv && matchMedia('(pointer: coarse)').matches)); }
+
+  // ---------------------------------------------------------------- television and controller (0.12.0)
+  /**
+   * The television layout: the whole interface is drawn larger (it is read from a sofa, and a console's browser
+   * reports a 1080-line page), and kept clear of the screen's edges, which some televisions cut off.
+   */
+  setTv(on: boolean): void {
+    this.tv = on;
+    this.root.classList.toggle('tv', on);
+    this.noteEl.classList.toggle('hidden', !on);
+    const fit = () => { this.root.style.setProperty('--tv', String(Math.min(2, Math.max(1, window.innerHeight / 720)))); };
+    if (on) { fit(); window.addEventListener('resize', fit); }
+  }
+
+  /** The controller came into use, or keys, mouse or touch took over again. */
+  deviceChanged(): void {
+    this.root.classList.toggle('pad', this.padMode);
+    if (this.state === 'playing') { this.refreshControls(); const h = this.last.hint; this.last.hint = ''; this.setHint(h); }
+    if (this.panel === 'how') this.renderHow();
+    this.syncFocus();
+  }
+
+  /** The screen a controller is steering through, if any. */
+  private get padScope(): HTMLElement | null {
+    if (this.panel === 'settings') return this.settingsEl;
+    if (this.panel === 'how') return this.howEl;
+    return this.state === 'menu' ? this.menu : this.state === 'paused' ? this.pauseEl : this.state === 'gameover' ? this.over : null;
+  }
+
+  private padButtons(scope: HTMLElement): HTMLElement[] {
+    return ([...scope.querySelectorAll('button')] as HTMLElement[]).filter(b => b.getClientRects().length > 0);
+  }
+
+  private static keyOf(b: HTMLElement): string {
+    const d = b.dataset;
+    return d.set ? `[data-set="${d.set}"][data-v="${d.v}"]` : d.bind ? `[data-bind="${d.bind}"]` : d.a ? `[data-a="${d.a}"]` : '';
+  }
+
+  private setFocus(b: HTMLElement | null, reveal = false): void {
+    if (this.padEl && this.padEl !== b) this.padEl.classList.remove('padfocus');
+    this.padEl = b;
+    if (!b) return;
+    b.classList.add('padfocus');
+    this.padKey = UIManager.keyOf(b);
+    if (reveal) b.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Put the highlight back after a screen was shown or redrawn: on the same button if it is still there, else the main one. */
+  private syncFocus(): void {
+    const scope = this.padScope;
+    if (!scope || !this.padMode) { this.setFocus(null); return; }
+    const all = this.padButtons(scope);
+    const same = this.padKey ? all.find(b => UIManager.keyOf(b) === this.padKey) : undefined;
+    const main = scope.querySelector('.btn.primary') as HTMLElement | null;
+    this.setFocus(same ?? (main && all.includes(main) ? main : this.panel === 'how' ? all[all.length - 1] : all[0]) ?? null);
+  }
+
+  private scroller(scope: HTMLElement): HTMLElement | null {
+    for (const el of [scope.firstElementChild as HTMLElement | null, scope]) if (el && el.scrollHeight > el.clientHeight + 2) return el;
+    return null;
+  }
+
+  /** A controller's direction, A or B while a menu is up. */
+  padNav(dir: PadNav): void {
+    const scope = this.padScope;
+    if (!scope || scope.classList.contains('locked')) return;
+    if (dir === 'back') {
+      if (this.panel !== 'none') { this.cb.click(); this.closePanel(); }
+      else if (this.state === 'paused') { this.cb.click(); this.cb.resume(); }
+      else if (this.state === 'gameover') { this.cb.click(); this.cb.toMenu(); }
+      return;
+    }
+    const all = this.padButtons(scope);
+    if (!this.padEl || !all.includes(this.padEl)) { this.syncFocus(); if (dir !== 'accept') return; }
+    const cur = this.padEl;
+    if (!cur) return;
+    if (dir === 'accept') { cur.click(); return; }
+    const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+    const vertical = dir === 'up' || dir === 'down', sign = dir === 'down' || dir === 'right' ? 1 : -1;
+    let best: HTMLElement | null = null, bestScore = Infinity;
+    for (const b of all) {
+      if (b === cur) continue;
+      const r = b.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+      const along = (vertical ? dy : dx) * sign;
+      // going up or down, a button that spans the column counts as dead ahead however wide it is
+      const across = vertical ? Math.max(0, r.left - cx, cx - r.right) : Math.abs(dy);
+      // it must lie that way, and not merely be the next button along the same row
+      if (along < 4 || (vertical ? along < r.height * 0.4 : across > Math.max(c.height, r.height) * 0.6)) continue;
+      const score = along + across * (vertical ? 2 : 4);
+      if (score < bestScore - 1) { bestScore = score; best = b; }       // near enough equal: the first (leftmost) wins
+    }
+    if (best) { this.cb.click(); this.setFocus(best, true); }
+    else if (vertical) this.padScroll(sign * 160);       // nothing further that way: move a long page instead
+  }
+
+  /** Scroll the open panel (the right stick, or a direction with nowhere left to go). */
+  padScroll(pixels: number): void {
+    const scope = this.padScope;
+    const el = scope && this.scroller(scope);
+    if (el) el.scrollTop += pixels;
+  }
 
   // ---------------------------------------------------------------- screens
   show(state: GameState): void {
@@ -223,6 +335,8 @@ export class UIManager {
     if (state === 'menu') { this.refreshBest(); this.playLogo(); }
     if (state === 'playing') this.refreshControls();
     if (state !== 'playing') { this.warn.classList.add('hidden'); this.last.warn = false; this.setHint(''); this.rushFx.classList.remove('on'); this.last.rush = false; }
+    this.padKey = '';
+    this.syncFocus();
   }
 
   private refreshBest(): void {
@@ -241,12 +355,16 @@ export class UIManager {
     this.cb.logoIn();
   }
 
-  /** Touch buttons on touch devices, a key reminder strip otherwise. */
+  /** Touch buttons on touch devices, a reminder strip of keys or controller buttons otherwise. */
   private refreshControls(): void {
     const touch = this.touchMode;
     this.touch.classList.toggle('hidden', !touch);
     this.keys.classList.toggle('hidden', touch);
-    if (!touch) {
+    if (this.padMode) {
+      this.keys.innerHTML = [
+        ['stick', '◄ ►', 'Lane'], ['a', 'A', 'Hop'], ['b', 'B', 'Duck'], ['x', 'X', 'Trick'], ['trig', 'RT', 'Pedal'], ['trig', 'LT', 'Brake'], ['y', 'Y', 'Pause'],
+      ].map(([cls, glyph, label]) => `<span><kbd class="pb ${cls}">${glyph}</kbd>${label}</span>`).join('');
+    } else if (!touch) {
       const k = (a: Action) => keyLabel(this.input.bindings[a][0] ?? '').replace(/^(Left|Right) /, '');
       this.keys.innerHTML = [
         ['left', 'Left'], ['right', 'Right'], ['jump', 'Hop'], ['crouch', 'Duck'], ['pedal', 'Pedal'], ['brake', 'Brake'], ['pause', 'Pause'],
@@ -258,8 +376,10 @@ export class UIManager {
     this.panelFrom = this.state;
     this.panel = p;
     this.menu.classList.add('hidden'); this.pauseEl.classList.add('hidden');
-    if (p === 'settings') { this.renderSettings(); this.settingsEl.classList.remove('hidden'); }
-    if (p === 'how') { this.renderHow(); this.howEl.classList.remove('hidden'); }
+    if (p === 'settings') { this.settingsEl.classList.remove('hidden'); this.renderSettings(); }
+    if (p === 'how') { this.howEl.classList.remove('hidden'); this.renderHow(); }
+    this.padKey = '';
+    this.syncFocus();
   }
 
   closePanel(): void {
@@ -270,9 +390,23 @@ export class UIManager {
 
   private renderHow(): void {
     const k = (a: Action) => this.input.bindings[a].map(keyLabel).join(' or ') || '—';
+    const pad = `
+      <h3>Controller</h3>
+      <div class="how">
+        <b>Left stick or D-pad ◄ ►</b><span>Change lane</span>
+        <b>${PAD_LABELS.jump}, or push up</b><span>Bunny hop. Press again in the air for a trick</span>
+        <b>${PAD_LABELS.crouch}, or pull down</b><span>Duck under scaffolding. In the air: drop fast</span>
+        <b>${PAD_LABELS.trick}</b><span>Trick (in the air)</span>
+        <b>${PAD_LABELS.pedal} or RB</b><span>Hold to pedal faster: more speed, and half as many points again for the distance</span>
+        <b>${PAD_LABELS.brake} or LB</b><span>Hold to brake: a skid, foot down</span>
+        <b>${PAD_LABELS.pause}</b><span>Pause. In menus: A chooses, B goes back, the right stick scrolls</span>
+      </div>
+      ${this.tv ? '<p>On an Xbox the controller starts as a pointer. Hold the Menu button and choose Use game controls, and it plays the game instead. Hold the View button for full screen.</p>' : ''}`;
+    const padFirst = this.padMode || this.tv;
     this.howEl.firstElementChild!.innerHTML = `
       <h2>How to play</h2>
       <p>Ride as far as you can. Dodge what you cannot hop, hop what you cannot dodge, and collect coins. Three knocks ends the run.</p>
+      ${padFirst ? pad : ''}
       <h3>Touch</h3>
       <div class="how">
         <b>Swipe ← →</b><span>Change lane</span>
@@ -293,6 +427,7 @@ export class UIManager {
         <b>${k('trick')}</b><span>Trick (in the air)</span>
         <b>${k('pause')}</b><span>Pause</span>
       </div>
+      ${padFirst ? '' : pad}
       <h3>Scoring</h3>
       <p>Tricks, clean hops and close calls with oncoming traffic build your combo. The combo raises the score multiplier up to x5. A knock, or leaving it too long, drops it. Every ramp throws you into a backflip, a superman or a front flip by itself, and leaves time for one more trick of your own.</p>
       <p>Oncoming buses, taxis and cars use the right-hand lane. A red warning shows when one is close. Nobody in this traffic is pleased to see you.</p>
@@ -326,6 +461,7 @@ export class UIManager {
       <button class="btn small danger" data-a="reset">${this.resetArmed ? 'Tap again to erase scores and coins' : 'Reset progress'}</button>
       ${this.save.available ? '' : '<p>Saving is not available in this browser window, so scores will not be kept after you close it.</p>'}
       <button class="btn" data-a="back">${ICON.back}<span>Back</span></button>`;
+    this.syncFocus();
   }
 
   private settingsClick(e: Event): void {
@@ -402,6 +538,8 @@ export class UIManager {
     // a short lock so a swipe that was already under way cannot press a button
     this.over.classList.add('locked');
     setTimeout(() => this.over.classList.remove('locked'), 450);
+    this.padKey = '';
+    this.syncFocus();
   }
 
   // ---------------------------------------------------------------- HUD
@@ -422,7 +560,9 @@ export class UIManager {
     if (!id) return;
     const touch = this.touchMode;
     const k = (a: Action) => this.input.bindings[a].slice(0, 2).map(keyLabel).join(' or ');
-    const text: Record<string, string> = touch
+    const text: Record<string, string> = this.padMode
+      ? { lr: 'Stick or D-pad left and right <br>change lane', up: 'A to hop', down: 'B to duck' }
+      : touch
       ? { lr: 'Swipe left or right <br>to change lane', up: 'Swipe up to hop', down: 'Swipe down to duck' }
       : { lr: `${k('left')} and ${k('right')} <br>change lane`, up: `${k('jump')} to hop`, down: `${k('crouch')} to duck` };
     this.hintEls[id].querySelector('.t')!.innerHTML = text[id];

@@ -2,7 +2,7 @@
 
 An endless BMX ride through London: weave between buses, cabs and vans, hop the
 roadworks, flip off ramps, soak the bus queue, and stay ahead of the rush hour.
-A playable prototype (version 0.11.0) built with Three.js, TypeScript and Vite.
+A playable prototype (version 0.12.0) built with Three.js, TypeScript and Vite.
 
 **Play:** https://phil526.github.io/rush-hour/
 
@@ -10,6 +10,10 @@ A playable prototype (version 0.11.0) built with Three.js, TypeScript and Vite.
 "Add to Home Screen". On Android, open it in Chrome and choose "Add to Home
 screen" from the menu. It then starts full screen from its own icon and works
 without a connection.
+
+**On an Xbox:** open the link in Microsoft Edge, then hold the Menu button and
+choose "Use game controls" so the controller plays the game, and hold the View
+button for full screen. (Not yet tried on a real console.)
 
 ## What is in this repository
 
