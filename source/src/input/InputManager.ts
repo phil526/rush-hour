@@ -59,6 +59,8 @@ export class InputManager {
   bindings: Bindings = structuredClone(DEFAULT_BINDINGS);
   swipeSensitivity = 1;         // 0.7 = needs a longer swipe, 1.4 = shorter
   onPause: () => void = () => {};
+  /** While set, every key press goes here and nowhere else (entering initials on the leaderboard). */
+  typing: ((e: KeyboardEvent) => void) | null = null;
   onFirstGesture: () => void = () => {};
   onGesture: () => void = () => {};
   /** Set while the settings screen is waiting for a key to bind. */
@@ -124,6 +126,14 @@ export class InputManager {
   private keyDown(e: KeyboardEvent): void {
     this.gesture();
     if (this.captureKey) { e.preventDefault(); const fn = this.captureKey; this.captureKey = null; fn(e.code); return; }
+    if (this.typing) {
+      // initials are being entered: every key goes there, none of them steers or pauses
+      if (this.padJustActed) { e.preventDefault(); return; }
+      this.keyAt = performance.now();
+      if (!this.padDoubles) this.notPad();
+      this.typing(e);
+      return;
+    }
     const action = this.actionFor(e.code);
     if (!action) return;
     if (this.padJustActed) { e.preventDefault(); return; }      // the controller already did this

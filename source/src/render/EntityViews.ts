@@ -9,7 +9,8 @@ import { POWERUPS, POWERUP_IDS, type PowerUpId } from '../world/PowerUpManager';
 import type { World } from '../world/World';
 import type { AssetManager } from './AssetManager';
 import { GeoBuilder } from './geo';
-import { makeBeamTexture, makeDriver, makePowerUpTexture, poseDriver, type DriverRig } from './extras';
+import { makeBeamTexture, makeDriver, makeHazardSignTexture, makeHazardStripeTexture, makePowerUpTexture, poseDriver, type DriverRig } from './extras';
+import { GROUND_IDS, OBSTACLES } from '../world/obstacleDefs';
 import { makePedestrian, posePedestrian, startPedestrian, type PedRig } from './pedestrians';
 import type { Materials, Textures } from './Renderer';
 
@@ -34,6 +35,9 @@ const MAX_COINS = 260;
 const COIN_TINTS = { LDN_MAT_CoinGold: 0xffe2a0, LDN_MAT_CoinGoldDeep: 0xf2b45a, LDN_MAT_CoinGoldPale: 0xfff3c4 };
 const MAX_SHADOWS = 96;
 
+/** The warning sign over a hole in the road: its size and height in metres, the stripe frame's width, and the distances ahead at which it appears and has faded away. */
+const HAZARD = { size: 1.05, height: 1.85, band: 0.24, from: 120, gone: 3.5 };
+
 /** Turn of the Blender bus shelter so its open side faces the road from the left-hand pavement. */
 const BUS_STOP_TURN = -Math.PI / 2;
 
@@ -46,6 +50,9 @@ export class EntityViews {
   private stopViews = new Map<number, View>();
   private iconTex = new Map<string, THREE.Texture>();
   private beamTex = makeBeamTexture();
+  /** Warning paint round the holes in the road (0.13.0): one material, one frame per kind of hole. */
+  private hazardPaint = new THREE.MeshBasicMaterial({ map: makeHazardStripeTexture(), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  private hazardFrames = new Map<string, THREE.BufferGeometry>();
   private shield: THREE.Mesh;
   private rushGlow: THREE.Sprite;
   private lastTime = 0;
@@ -183,8 +190,9 @@ export class EntityViews {
       let view = this.obstacleViews.get(ob.id);
       if (ob.smashed) {
         if (view) {
-          // send it spinning off towards the nearer kerb
+          // send it spinning off towards the nearer kerb (a hole's warning paint and sign do not go with it)
           this.obstacleViews.delete(ob.id);
+          if (view.obj.userData.hazard) { view.obj.userData.frame.visible = false; view.obj.userData.sign.visible = false; }
           path.pose(ob.s, ob.x, 0, pose);
           const away = ob.x < -0.1 ? -1 : ob.x > 0.1 ? 1 : (ob.id % 2 ? 1 : -1);
           const fx = Math.sin(pose.heading), fz = -Math.cos(pose.heading), sp = world.player.speed;
@@ -196,18 +204,29 @@ export class EntityViews {
         // stopped traffic has someone at the window on the side facing the road
         const side = ob.lane === 0 ? 1 : -1;
         const key = ob.angry ? `ob:${ob.def.id}:${ob.variant}:angry${side}:${ob.id % 12}` : `ob:${ob.def.id}:${ob.variant}`;
-        const obj = this.acquire(key, () => (ob.angry ? this.makeStopped(ob.def.id, ob.variant, side, ob.id) : this.assets.createObstacle(ob.def.id, ob.variant)));
+        const obj = this.acquire(key, () => (ob.angry ? this.makeStopped(ob.def.id, ob.variant, side, ob.id) : GROUND_IDS.includes(ob.def.id) ? this.makeHazard(ob.def.id, ob.variant) : this.assets.createObstacle(ob.def.id, ob.variant)));
         path.pose(ob.s, ob.x, 0, pose);
         obj.position.set(pose.x, 0, pose.z);
         obj.rotation.y = -pose.heading;
         const rig = obj.userData.rig as DriverRig | undefined;
         if (rig) { rig.out = 0; rig.root.visible = false; }
+        if (obj.userData.hazard) obj.userData.frame.visible = true;
         view = { obj, key, stamp };
         this.obstacleViews.set(ob.id, view);
       }
       view.stamp = stamp;
       const rig = view.obj.userData.rig as DriverRig | undefined;
       if (rig) poseDriver(rig, ob.s - riderS, 60, time, ob.id * 1.7, dt, 1.25);
+      // the warning sign over a hole in the road: it comes up out of the distance, bobs, and fades away as the rider
+      // reaches it so that it never hides what is beyond
+      const sign = view.obj.userData.sign as THREE.Sprite | undefined;
+      if (sign) {
+        const d = ob.s - riderS;
+        const a = Math.min(1, Math.max(0, (HAZARD.from - d) / 25)) * Math.min(1, Math.max(0, (d - HAZARD.gone) / 5));
+        sign.visible = a > 0.02;
+        sign.material.opacity = a;
+        sign.position.y = HAZARD.height + Math.sin(time * 5 + ob.id) * 0.07;
+      }
       const r = ob.def.response;
       if (ob.def.yMax > 0.3 && r !== 'ramp' && ob.s < world.player.s + 120) {
         nShadow = this.shadow(nShadow, view.obj.position.x, view.obj.position.z, -view.obj.rotation.y, ob.def.width * 1.5, ob.def.length * 1.35 + 0.5);
@@ -372,6 +391,40 @@ export class EntityViews {
     const mesh = new THREE.Mesh(b.build(), this.mats.prop);
     mesh.castShadow = true;
     group.add(mesh);
+    return group;
+  }
+
+  /**
+   * A hole in the road that costs a heart (pothole, missing manhole cover, open drain), marked so that it cannot be
+   * taken for one of the street's harmless puddles (0.13.0, Philip: "they need to be better telegraphed"): a frame of
+   * yellow and black warning stripes painted on the road round it, and a warning sign floating over it.
+   */
+  private makeHazard(id: string, variant: number): THREE.Object3D {
+    const group = new THREE.Group();
+    group.add(this.assets.createObstacle(id, variant));
+    let geo = this.hazardFrames.get(id);
+    if (!geo) {
+      // a rectangle with a rectangular hole, flat on the road; its texture coordinates are in metres, so the
+      // stripes are the same size whatever the size of the frame
+      const def = OBSTACLES[id];
+      const w = Math.min(2.5, def.width + 0.55) / 2, l = (def.length + 1.0) / 2, band = HAZARD.band;
+      const shape = new THREE.Shape([new THREE.Vector2(-w, -l), new THREE.Vector2(w, -l), new THREE.Vector2(w, l), new THREE.Vector2(-w, l)]);
+      shape.holes.push(new THREE.Path([new THREE.Vector2(-w + band, -l + band), new THREE.Vector2(-w + band, l - band), new THREE.Vector2(w - band, l - band), new THREE.Vector2(w - band, -l + band)]));
+      geo = new THREE.ShapeGeometry(shape);
+      geo.rotateX(-Math.PI / 2);
+      this.hazardFrames.set(id, geo);
+    }
+    const frame = new THREE.Mesh(geo, this.hazardPaint);
+    frame.position.y = 0.022;
+    frame.renderOrder = 2;
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeHazardSignTexture(), transparent: true, depthWrite: false, fog: false }));
+    sign.scale.set(HAZARD.size, HAZARD.size * 1.25, 1);
+    sign.position.y = HAZARD.height;
+    sign.renderOrder = 6;
+    group.add(frame, sign);
+    group.userData.sign = sign;
+    group.userData.frame = frame;
+    group.userData.hazard = true;
     return group;
   }
 

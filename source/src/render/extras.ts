@@ -93,6 +93,58 @@ export function makeBeamTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
+let hazardSignTex: THREE.CanvasTexture | null = null;
+let hazardStripeTex: THREE.CanvasTexture | null = null;
+
+/**
+ * The floating sign over a hole in the road (0.13.0): a red warning triangle with an exclamation mark, and under it
+ * what to do about it. Code-made, TEMPORARY: a painted sign from an art sheet can replace it.
+ */
+export function makeHazardSignTexture(): THREE.CanvasTexture {
+  if (hazardSignTex) return hazardSignTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 320;
+  const g = c.getContext('2d')!;
+  const tri = (inset: number) => {
+    g.beginPath();
+    g.moveTo(128, 14 + inset * 1.9); g.lineTo(242 - inset * 1.7, 206 - inset); g.lineTo(14 + inset * 1.7, 206 - inset);
+    g.closePath();
+  };
+  g.lineJoin = 'round';
+  tri(0); g.fillStyle = '#12203f'; g.strokeStyle = '#12203f'; g.lineWidth = 22; g.stroke(); g.fill();       // navy outline, as on the buttons
+  tri(0); g.fillStyle = '#e4002b'; g.strokeStyle = '#e4002b'; g.lineWidth = 10; g.stroke(); g.fill();
+  tri(22); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.fill();
+  g.fillStyle = '#12203f';
+  g.beginPath(); g.moveTo(113, 78); g.lineTo(143, 78); g.lineTo(136, 150); g.lineTo(120, 150); g.closePath(); g.fill();
+  g.beginPath(); g.arc(128, 172, 13, 0, 7); g.fill();
+  // the label: HOP on a yellow plate
+  const x = 46, y = 226, w = 164, h = 80, r = 22;
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  g.fillStyle = '#ffc526'; g.fill(); g.lineWidth = 9; g.strokeStyle = '#12203f'; g.stroke();
+  g.fillStyle = '#12203f'; g.font = 'italic 900 54px "Segoe UI", system-ui, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('HOP', 128, y + h / 2 + 3);
+  hazardSignTex = new THREE.CanvasTexture(c);
+  hazardSignTex.colorSpace = THREE.SRGBColorSpace;
+  return hazardSignTex;
+}
+
+/** Yellow and black warning stripes, repeating every half metre, for the frame painted round a hole in the road. */
+export function makeHazardStripeTexture(): THREE.CanvasTexture {
+  if (hazardStripeTex) return hazardStripeTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ffd21f'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#14161c';
+  for (const o of [-64, 0, 64]) { g.beginPath(); g.moveTo(o + 0, 64); g.lineTo(o + 26, 64); g.lineTo(o + 90, 0); g.lineTo(o + 64, 0); g.closePath(); g.fill(); }
+  hazardStripeTex = new THREE.CanvasTexture(c);
+  hazardStripeTex.wrapS = hazardStripeTex.wrapT = THREE.RepeatWrapping;
+  hazardStripeTex.repeat.set(2, 2);
+  hazardStripeTex.colorSpace = THREE.SRGBColorSpace;
+  hazardStripeTex.anisotropy = 4;
+  return hazardStripeTex;
+}
+
 export const SHOUTS = ['OI!', 'WATCH IT!', 'MOVE!', 'GET OFF THE ROAD!', '#@&%!', 'USE THE CYCLE LANE!'];
 const bubbleCache = new Map<string, THREE.CanvasTexture>();
 

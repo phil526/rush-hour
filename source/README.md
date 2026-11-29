@@ -9,7 +9,7 @@ and squeezing past rush-hour traffic whose drivers lean out of their windows
 to shake a fist at you. At zebra crossings people step into the road, leap
 out of your way and tell you what they think.
 
-**Status: playable prototype, version 0.12.0 (29 November 2026).** New in 0.12.0: it can be played with a controller, and it is set up for the Edge browser on an Xbox and a television (larger interface kept clear of the screen's edges, controller menus, a loading message instead of a blank page; not yet tried on a real Xbox, see "On an Xbox" below). New in 0.11.0: the angry people leaning out of the taxi, the van and the bus are character models now (generated 3D models in the rider's style, shaking their fists; cars borrow the same three), and the coin has been rebuilt in Blender as a chunky gold piece with a polished finish that catches the light as it spins. New in 0.10.0: the rider's little sister rides on the back of his bike on the home screen, standing on the pegs and waving (a generated 3D model, like the rider). 0.9.1 made the rider pedal in a straight line on the home screen. New in 0.9.0: a new title screen (the rider with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider, his little sister and the three angry drivers are 3D models generated from character art (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
+**Status: playable prototype, version 0.13.0 (29 November 2026).** New in 0.13.0: a leaderboard (a top ten with three initials, kept on the device, starting with ten house scores to beat), no more slow motion when the bus queue is soaked, and warning stripes and a HOP warning sign on the potholes, missing manhole covers and open drains, so they no longer look like the street's harmless puddles. New in 0.12.0: it can be played with a controller, and it is set up for the Edge browser on an Xbox and a television (larger interface kept clear of the screen's edges, controller menus, a loading message instead of a blank page; not yet tried on a real Xbox, see "On an Xbox" below). New in 0.11.0: the angry people leaning out of the taxi, the van and the bus are character models now (generated 3D models in the rider's style, shaking their fists; cars borrow the same three), and the coin has been rebuilt in Blender as a chunky gold piece with a polished finish that catches the light as it spins. New in 0.10.0: the rider's little sister rides on the back of his bike on the home screen, standing on the pegs and waving (a generated 3D model, like the rider). 0.9.1 made the rider pedal in a straight line on the home screen. New in 0.9.0: a new title screen (the rider with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider, his little sister and the three angry drivers are 3D models generated from character art (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
 Still temporary and made in code: the road, buildings, bridge, sky and skyline, shout bubbles, the logo (drawn in code from the ChatGPT sheets, lettering from the open-source Bungee typeface), the buttons and HUD, and every sound effect. None of the Blender models has been approved yet, and nothing has been played on a real device.
 
 Built with Three.js, TypeScript and Vite. Runs in a browser on phones, tablets
@@ -46,8 +46,8 @@ address it prints on the phone.
 ```bash
 npm run build      # type-check, then build dist/index.html (one self-contained file)
 npm run preview    # serve the built file at http://localhost:4173
-npm test           # 43 headless tests (no browser needed)
-npm run e2e        # 254 browser checks against dist/ (needs Playwright + Chromium)
+npm test           # 51 headless tests (no browser needed)
+npm run e2e        # 306 browser checks against dist/ (needs Playwright + Chromium)
 ```
 
 ## Controls
@@ -86,6 +86,14 @@ has been tried on a real console yet.
 Every keyboard control can be changed in Settings. Swipe length can be set to
 Short, Normal or Long. Sound, music (On, Quiet or Off) and the speed effects
 have separate switches.
+
+A run in the top ten goes on the **leaderboard** under three initials (type
+them, tap the arrows, or use up, down and A on a controller). The table is
+kept on the device.
+
+Things in the road with yellow and black stripes round them and a warning
+sign above (potholes, missing manhole covers, open drains) cost a heart: hop
+them. Puddles are harmless.
 
 Power-ups are collected by riding through them: **Rush** (a burst of speed
 that smashes through anything), **Magnet** (pulls in coins), **Shield** (takes

@@ -1,6 +1,6 @@
 # Rush Hour: roadmap
 
-Status as of version 0.12.0 (29 November 2026). The game was renamed Rush Hour
+Status as of version 0.13.0 (29 November 2026). The game was renamed Rush Hour
 in version 0.2.0.
 Done = built and covered by a test. Part = built in a simple form. Not started
 = nothing in the game.
@@ -73,6 +73,15 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Bug fixing | Ongoing |
 | Deployment | Claude artifact and GitHub Pages published |
 | Xbox (Edge browser), controller, television | Part (0.12.0): controller play and menus, television layout, loading message. Not tried on a real console |
+
+## Done in 0.13.0: "Leaderboard; no slow-down at the splash; marked holes"
+
+Philip asked for a leaderboard, for the bus stop splash not to slow the rider
+down, and for the things that cost a life not to look like ordinary puddles.
+A top ten with initials is kept on each device (his choice over an online
+table, for now) and starts with ten house scores. The slow motion at the
+splash is gone. Potholes, missing manhole covers and open drains have warning
+stripes round them and a HOP warning sign above.
 
 ## Done in 0.12.0: "The Xbox, a controller and a television"
 

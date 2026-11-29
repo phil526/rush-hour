@@ -2,6 +2,52 @@
 
 Newest first. Dates are UK dates.
 
+## 0.13.0 (29 November 2026): a leaderboard, no slow-down at the splash, marked holes
+
+Philip said (19:37): "This game needs a leaderboard." Asked whether it should
+be shared online or kept on each device, he chose "On each device for now"
+(19:48). Then (19:49): "Two other changes. One, when riding past the water to
+splash pedestrians, it doesn't slow you down. And two, regular puddles which
+cause you to lose a life, they need to be better telegraphed or a better image
+to be used for them to make them not look like ordinary in the pavement."
+
+- **Leaderboard.** A top ten, kept on the device. A new LEADERBOARD button
+  on the home screen (How to play and Settings now share the row under it)
+  opens it, and the game over screen shows it beside the run's figures, with
+  the run just finished picked out in gold.
+- **Initials.** A run that makes the top ten asks for three initials, arcade
+  style: type them on a keyboard, tap the arrows above and below each letter
+  on a touch screen, or use up, down and A on a controller. They are
+  remembered, so next time OK is already chosen and one press keeps them.
+  The run goes on the table the moment it ends (under the last initials
+  used), so it is not lost if the page is closed at that screen.
+- **House scores.** The table starts with ten scores to knock off, named
+  after the game's cast: BUS 50,000, CAB 35,000, VAN 25,000, SIS 18,000,
+  NAN 12,000, FOX 8,000, COP 5,500, TEA 3,500, DOG 2,000 and CAT 1,000. A
+  first run of a couple of hundred metres gets on at the bottom; the
+  scripted rider reaches the top at about two kilometres. These numbers are
+  a first guess. A run short of the table is told what score gets on.
+- **Old saves.** A best score from before this version goes on the table as
+  YOU. Reset progress clears the player's lines and keeps the initials.
+- **How I read "it doesn't slow you down".** As a change to make: until now
+  the game dropped into slow motion for 0.6 s as the water landed on the bus
+  queue. That is gone. The water, the points, the shouting and a half
+  second glance of the camera are as before, at full speed. (If he meant the
+  opposite, that the puddle should slow the rider, it is one number:
+  `CFG.busStops.slowTime`.)
+- **How I read the puddles.** A puddle never costs a heart. What does are
+  the three things to hop: the pothole (whose Blender model is broken tarmac
+  full of water, so it looks just like a puddle), the missing manhole cover
+  and the open drain. Each now has a frame of yellow and black warning
+  stripes painted on the road round it and a red warning triangle with a HOP
+  plate floating over it, seen from 120 m away and fading as the rider
+  reaches it. Harmless puddles have neither. The sign and stripes are made
+  in code and are TEMPORARY: a painted sign, or a new pothole model that
+  does not look like water, can replace them.
+- Tests: 51 simulation tests (8 new, the rules of the table); 306 browser
+  checks (45 new for the leaderboard at desktop, phone and television sizes,
+  7 for the marked holes; the bus stop checks now prove nothing slows down).
+
 ## 0.12.0 (29 November 2026): the Xbox, a controller and a television
 
 Philip said (12:50): "optimise all my games to work on the edge browser on

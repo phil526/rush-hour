@@ -134,7 +134,8 @@ export class GameStateManager {
     // Enter starts or restarts from the keyboard
     window.addEventListener('keydown', e => {
       if (e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
-      if (this.input.captureKey || this.ui.panelOpen || this.input.padJustActed) return;
+      // (an Enter that has just kept the initials on the leaderboard is already dealt with)
+      if (e.defaultPrevented || this.input.captureKey || this.input.typing || this.ui.panelOpen || this.input.padJustActed) return;
       if (this.state === 'menu' || this.state === 'gameover') { e.preventDefault(); this.audio.unlock(); this.startRun(); }
       else if (this.state === 'paused') { e.preventDefault(); this.resume(); }
     });
@@ -225,12 +226,16 @@ export class GameStateManager {
   private endRun(): void {
     const sc = this.world.score;
     const result = { score: Math.floor(sc.score), distance: Math.floor(sc.distance), coins: sc.coins, tricks: sc.tricks, multiplier: sc.bestMultiplier, topSpeed: sc.topSpeed, smashes: sc.smashes };
+    // the leaderboard (0.13.0): a run that makes the top ten goes on at once, under the initials used last time,
+    // so that it is kept even if the page is closed; the game over screen then lets the player change them
+    const rank = this.save.rankFor(result.score);
+    const entry = rank ? this.save.addScore(this.save.data.settings.name || 'AAA', result) : null;
     const records = this.save.recordRun(result);
     this.input.enabled = false;
     this.state = 'gameover';
-    this.ui.gameOver(result, records);
+    this.ui.gameOver(result, records, entry ? { rank, entry } : null);
     this.ui.show('gameover');
-    if (records.newBestScore && this.save.data.totals.runs > 1) this.audio.newBest();
+    if (rank || (records.newBestScore && this.save.data.totals.runs > 1)) this.audio.newBest();
   }
 
   applySettings(): void {
@@ -299,7 +304,7 @@ export class GameStateManager {
       // a sheet of water off the front wheel, over the kerb and onto the queue, and drips off each of them
       a.soak(e.count);
       at(e.s, e.x, 1.1);
-      const tx = pose.x, ty = pose.y, tz = pose.z, T = CFG.busStops.slowTime * 0.62;
+      const tx = pose.x, ty = pose.y, tz = pose.z, T = CFG.busStops.wave * 0.62;
       const n = 6;
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1);
@@ -309,7 +314,8 @@ export class GameStateManager {
       }
       for (let i = 0; i < e.count; i++) { at(e.s - (e.count - 1) * 0.5 + i, e.x, 1.7); fx.burst(pose.x, pose.y, pose.z, 0xd9f0ff, 10, 1.8, 1.4, 1.0); }
       this.camera.jolt(0.08);
-      this.camera.glance(-1, CFG.busStops.slowTime + 0.25);
+      // the game carries on at full speed (0.13.0): only the camera looks across for a moment
+      this.camera.glance(-1, CFG.busStops.glance + CFG.busStops.slowTime);
       this.slow = CFG.busStops.slowTime;
     });
     ev.on('splash', e => {
@@ -376,7 +382,7 @@ export class GameStateManager {
     const w = this.world, p = w.player;
 
     if (this.state !== 'paused' && this.state !== 'boot') {
-      // a beat of slow motion when a bus queue is soaked, eased back to full speed
+      // slow motion when a bus queue is soaked, if `CFG.busStops.slowTime` asks for any (none since 0.13.0)
       let pace1 = 1;
       if (this.slow > 0) { this.slow -= real; pace1 = lerp(1, CFG.busStops.slowScale, clamp(this.slow / 0.2, 0, 1)); }
       if (this.state !== 'playing') this.slow = 0;

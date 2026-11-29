@@ -1,6 +1,6 @@
 # Rush Hour: asset manifest
 
-Version 0.12.0 (no asset changed since 0.11.0). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
+Version 0.13.0 (no asset file changed since 0.11.0; the warning sign and stripes on holes in the road, 0.13.0, are drawn in code and are temporary). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
 modeller needs. Statuses:
 
 - **Placeholder**: built in code, temporary, to be replaced.

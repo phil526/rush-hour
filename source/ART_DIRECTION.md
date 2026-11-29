@@ -116,6 +116,7 @@ code and temporary.
 | Power-up tokens | **Blender models (0.6.0)** from sheet 02: orange rocket (Rush), blue magnet, green helmet (Shield), purple x2 |
 | HUD icons | Placeholder: drawn on a canvas in code, in the old colours |
 | Shout bubbles | Placeholder: drawn on a canvas in code |
+| Hazard markings (0.13.0) | **Placeholder, drawn in code.** Philip asked for the things that cost a life to be telegraphed better and not to look like ordinary puddles. Potholes, missing manhole covers and open drains now have a frame of yellow and black warning stripes on the road round them and a red warning triangle with a yellow HOP plate floating above, in the buttons' navy outline. Art request 20 asks for a painted sign and a dry, broken pothole to replace the water-filled one |
 | Sound effects | Placeholder: synthesised beeps and noise |
 | Music | Generated (0.5.0): one instrumental track, bright UK garage and ska arcade style to match the cartoon look. Not yet listened to |
 

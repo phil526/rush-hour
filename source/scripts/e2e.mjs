@@ -145,7 +145,7 @@ if (section('Desktop (1280x720, keyboard and mouse)')) {
   // three knocks end the run
   await G(page, () => { const w = window.__ldn.world; w.score.coins = 12; w.player.hurt('test'); w.player.invulnerable = 0; w.player.hurt('test'); });
   check('knocks remove hearts', (await P(page)).hearts === 1 && await page.locator('.hearts svg.lost').count() === 2);
-  await G(page, () => { window.__ldn.world.player.invulnerable = 0; window.__ldn.world.player.hurt('test'); });
+  await G(page, () => { window.__ldn.world.score.score = 420; window.__ldn.world.player.invulnerable = 0; window.__ldn.world.player.hurt('test'); });
   check('third knock ends the run', await until(page, () => window.__ldn.state === 'gameover', 15000));
   check('game over shows score and Ride again', await page.getByText('Wiped out!').isVisible() && await page.getByText('RIDE AGAIN').isVisible());
   await page.waitForTimeout(600);
@@ -623,8 +623,8 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
   // a bus stop, built by hand 45 m up the road: a long puddle in the left-hand gutter and three people waiting
   await G(page, () => {
     const w = window.__ldn.world, B = 9;
-    window.__ev = { soak: 0, people: 0, popup: '', slow: 0, drops: false, peak: 0, angry: 0 };
-    w.events.on('soak', e => { window.__ev.soak++; window.__ev.people += e.count; });
+    window.__ev = { soak: 0, people: 0, popup: '', slow: 0, drops: false, peak: 0, angry: 0, speedAt: 0, minSpeed: 99, steps: 0 };
+    w.events.on('soak', e => { window.__ev.soak++; window.__ev.people += e.count; window.__ev.speedAt = w.player.speed; });
     w.events.on('popup', e => { if (e.text.startsWith('Soaked')) window.__ev.popup = e.text; });
     const s = w.player.s + 45;
     w.obstacles.place('gutter', s - B / 2, 0);
@@ -633,15 +633,17 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
     const step = w.player.step.bind(w.player);
     w.player.step = (dt, i, c) => { if (!window.__stop.soaked) { w.player.lane = 0; i = { ...i, jump: false, left: false, right: false }; } step(dt, i, c); };
     const st = w.step.bind(w);
-    w.step = (dt, i) => { st(dt, i); if (window.__stop.soaked) { window.__ev.slow = Math.max(window.__ev.slow, window.__ldn.slow); if (window.__ldn.effects.drops.visible) window.__ev.drops = true; const q = w.pedestrians.pedestrians.filter(p => p.stop === window.__stop.id); for (const p of q) window.__ev.peak = Math.max(window.__ev.peak, p.y); window.__ev.angry = Math.max(window.__ev.angry, q.filter(p => p.state === 'soaked' && p.shouting).length); } };
+    w.step = (dt, i) => { st(dt, i); if (window.__stop.soaked) { window.__ev.slow = Math.max(window.__ev.slow, window.__ldn.slow); if (window.__ev.steps++ < 90) window.__ev.minSpeed = Math.min(window.__ev.minSpeed, w.player.speed); if (window.__ldn.effects.drops.visible) window.__ev.drops = true; const q = w.pedestrians.pedestrians.filter(p => p.stop === window.__stop.id); for (const p of q) window.__ev.peak = Math.max(window.__ev.peak, p.y); window.__ev.angry = Math.max(window.__ev.angry, q.filter(p => p.state === 'soaked' && p.shouting).length); } };
   });
   check('a bus shelter and its queue are drawn on the left-hand pavement', await until(page, () => { const g = window.__ldn, v = g.entities.stopViews.get(window.__stop.id); const q = g.world.pedestrians.pedestrians.filter(p => p.stop === window.__stop.id); return !!v && v.obj.visible && !!v.obj.parent && q.length === 3 && q.every(p => p.state === 'queue' && p.x < -4.5); }, 6000));
   check('riding through the puddle soaks all three', await until(page, () => window.__stop.soaked && window.__ev.soak === 1 && window.__ev.people === 3, 20000), JSON.stringify(await G(page, () => window.__ev)));
   check('it scores 60 points each and says so', await until(page, () => { const w = window.__ldn.world; return w.score.soaked === 3 && w.score.score - window.__before >= 180 && window.__ev.popup.startsWith('Soaked 3!'); }, 3000), JSON.stringify(await G(page, () => window.__ev)));
   check('the queue jumps and shouts at the rider', await until(page, () => window.__ev.angry === 3 && window.__ev.peak > 0.5, 6000), JSON.stringify(await G(page, () => window.__ev)));
   await page.screenshot({ path: 'shots/phone-soak.png' });
-  check('time slows for a beat and a sheet of water flies', await until(page, () => window.__ev.slow > 0.2 && window.__ev.drops, 3000), JSON.stringify(await G(page, () => window.__ev)));
-  check('then the game is back at full speed, with all three hearts', await until(page, () => window.__ldn.slow <= 0 && window.__ldn.world.player.hearts === 3 && window.__ldn.state === 'playing', 6000));
+  check('a sheet of water flies', await until(page, () => window.__ev.drops, 3000), JSON.stringify(await G(page, () => window.__ev)));
+  // 0.13.0, Philip: soaking the queue must not slow the rider down (it used to drop into slow motion for 0.6 s)
+  check('and nothing slows down: no slow motion, and the rider keeps his speed', await until(page, () => window.__ev.steps >= 90, 20000) && await G(page, () => window.__ev.slow === 0 && window.__ldn.slow <= 0 && window.__ev.minSpeed >= window.__ev.speedAt - 0.01), JSON.stringify(await G(page, () => window.__ev)));
+  check('all three hearts are still there', await G(page, () => window.__ldn.world.player.hearts === 3 && window.__ldn.state === 'playing'));
   check('only once: the same queue is not soaked again', await G(page, () => window.__ev.soak === 1));
   check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
 
@@ -659,10 +661,10 @@ if (section('Title screen, arcade buttons and the bus stop splash (phone)')) {
 if (section('Title screen (desktop 1280x720)')) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await open(ctx, 'seed=11');
-  check('logo, PLAY, How to play and Settings all fit without overlapping', await G(page, () => {
+  check('logo, PLAY, Leaderboard, How to play and Settings all fit without overlapping', await G(page, () => {
     const r = q => document.querySelector(q).getBoundingClientRect();
-    const l = r('.logo'), a = r('.screen.menu [data-a=play]'), b = r('.screen.menu [data-a=how]'), c = r('.screen.menu [data-a=settings]');
-    return l.top >= 0 && l.bottom <= a.top + 2 && a.bottom <= Math.min(b.top, c.top) + 2 && Math.max(b.bottom, c.bottom) <= innerHeight;
+    const l = r('.logo'), a = r('.screen.menu [data-a=play]'), d = r('.screen.menu [data-a=board]'), b = r('.screen.menu [data-a=how]'), c = r('.screen.menu [data-a=settings]');
+    return l.top >= 0 && l.bottom <= a.top + 2 && a.bottom <= d.top + 2 && d.bottom <= Math.min(b.top, c.top) + 2 && b.right <= c.left + 2 && Math.max(b.bottom, c.bottom) <= innerHeight;
   }));
   await page.screenshot({ path: 'shots/desktop-title.png' });
   await page.click('.screen.menu [data-a=how]');
@@ -671,6 +673,200 @@ if (section('Title screen (desktop 1280x720)')) {
 }
 
 // ------------------------------------------------------------ controller and television (0.12.0)
+if (section('Holes in the road are marked (phone)')) {
+  // 0.13.0, Philip: the things in the road that cost a heart looked like the street's ordinary puddles
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await open(ctx, 'seed=5&autostart');
+  await until(page, () => window.__ldn.state === 'playing');
+  await noCollide(page);
+  await G(page, () => {
+    const g = window.__ldn, w = g.world, s = w.player.s + 40;
+    window.__hz = { pothole: w.obstacles.place('pothole', s, 0).id, puddle: w.obstacles.place('puddle', s, 1).id, manhole: w.obstacles.place('manhole', s, 2).id, drain: w.obstacles.place('drain', s + 14, 1).id };
+    window.__seen = {};
+    // remember the sign's strength far off and as the rider reaches each hole
+    const st = w.step.bind(w);
+    w.step = (dt, i) => {
+      st(dt, i);
+      for (const [name, id] of Object.entries(window.__hz)) {
+        const ob = w.obstacles.active.find(o => o.id === id), v = g.entities.obstacleViews.get(id);
+        if (!ob || !v) continue;
+        const d = ob.s - w.player.s, sign = v.obj.userData.sign, rec = window.__seen[name] ||= { far: -1, near: -1, frame: false, sign: !!sign };
+        rec.frame = !!v.obj.userData.frame && v.obj.userData.frame.visible;
+        if (sign && d > 15 && d < 35) rec.far = Math.max(rec.far, sign.visible ? sign.material.opacity : 0);
+        if (sign && d > 0 && d < 2) rec.near = Math.max(rec.near, sign.visible ? sign.material.opacity : 0);
+      }
+    };
+  });
+  check('they are drawn', await until(page, () => Object.keys(window.__seen).length === 4, 8000), JSON.stringify(await G(page, () => window.__seen)));
+  await page.screenshot({ path: 'shots/phone-hazards.png' });
+  check('a pothole, a missing manhole cover and an open drain each have warning stripes round them and a warning sign above', await G(page, () => ['pothole', 'manhole', 'drain'].every(k => window.__seen[k].sign && window.__seen[k].frame)), JSON.stringify(await G(page, () => window.__seen)));
+  check('a harmless puddle has neither', await G(page, () => !window.__seen.puddle.sign && !window.__seen.puddle.frame));
+  check('the sign is fully shown well before the hole', await until(page, () => ['pothole', 'manhole', 'drain'].every(k => window.__seen[k].far > 0.95), 15000), JSON.stringify(await G(page, () => window.__seen)));
+  // (the picture is a frame or two behind the simulation in the test browser, hence "nearly")
+  check('and has all but faded away by the time the rider reaches it', await until(page, () => window.__ldn.world.player.s > window.__ldn.world.obstacles.active.find(o => o.id === window.__hz.drain)?.s + 2 || !window.__ldn.world.obstacles.active.some(o => o.id === window.__hz.drain), 20000) && await G(page, () => ['pothole', 'manhole', 'drain'].every(k => window.__seen[k].near < 0.25)), JSON.stringify(await G(page, () => window.__seen)));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
+if (section('Leaderboard (desktop keys, phone touch, controller)')) {
+  const KEY = 'ldnrush.save.v1';
+  // end a run on a chosen score, without riding it
+  const finish = async (page, score, distance) => {
+    // (nothing can knock him off afterwards: the street carries on behind the game over screen, and a real crash there would end the run a second time)
+    await G(page, ([s, d]) => { const g = window.__ldn; if (g.state !== 'playing') g.startRun(); g.world.collisions.test = () => null; g.world.score.score = s; g.world.score.distance = d; g.endRun(); }, [score, distance]);
+    await until(page, () => !window.__ldn.ui.over.classList.contains('locked'), 8000);      // the game over screen ignores presses for its first half second
+    await page.waitForTimeout(100);
+  };
+  const rows = page => G(page, () => [...document.querySelectorAll('.screen:not(.hidden) .board .row')].map(r => ({ rank: r.querySelector('i').textContent, name: r.querySelector('b').textContent, score: r.querySelector('span').textContent, me: r.classList.contains('me'), house: r.classList.contains('house') })));
+  const letters = page => G(page, () => [...document.querySelectorAll('.initials .slot b')].map(b => b.textContent).join(''));
+  const slot = page => G(page, () => { const on = document.querySelector('.initials .slot.on'); return on ? Number(on.dataset.slot) : document.querySelector('.btn.entry-on') ? 3 : -1; });
+  const saved = page => G(page, k => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+
+  // ---- desktop, keyboard
+  let ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  let page = await open(ctx, 'seed=5');
+  await page.click('.screen.menu [data-a=board]');
+  let t = await rows(page);
+  check('the home screen opens the leaderboard: ten house scores, the bus driver on top', await page.getByRole('heading', { name: 'Leaderboard' }).isVisible() && t.length === 10 && t.every(r => r.house) && t[0].name === 'BUS' && t[0].score === '50,000' && t[9].rank === '10', JSON.stringify(t[0]));
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  check('Back returns to the home screen', await state(page) === 'menu' && await page.locator('.screen.menu [data-a=play]').isVisible());
+
+  await finish(page, 13370, 842);
+  check('a top ten run asks for initials', await state(page) === 'gameover' && await page.getByText('Top ten!').isVisible() && await page.getByText('No. 5 on the leaderboard').isVisible() && await letters(page) === 'AAA' && await slot(page) === 0 && await G(page, () => window.__ldn.ui.entering));
+  check('the run is already on the saved table, in case the page is closed now', (await saved(page)).board.length === 1 && (await saved(page)).board[0].score === 13370);
+  await page.screenshot({ path: 'shots/board-initials.png' });
+  await page.keyboard.type('wad');
+  check('typing fills in the initials, steering keys included, and moves on to OK', await letters(page) === 'WAD' && await slot(page) === 3, await letters(page) + ' ' + await slot(page));
+  check('typing them does not start a run or pause', await state(page) === 'gameover');
+  await page.keyboard.type('phl');
+  check('typing again starts them afresh', await letters(page) === 'PHL' && await slot(page) === 3, await letters(page) + ' ' + await slot(page));
+  await page.keyboard.press('Enter');
+  t = await rows(page);
+  check('Enter keeps them: the table shows the run fifth and picked out', await state(page) === 'gameover' && !(await G(page, () => window.__ldn.ui.entering)) && t.length === 10 && t[4].name === 'PHL' && t[4].score === '13,370' && t[4].me && !t[4].house && t.filter(r => r.me).length === 1, JSON.stringify(t[4]));
+  check('and does not start the next run by the same press', await page.getByText('RIDE AGAIN').isVisible());
+  const s1 = await saved(page);
+  check('the initials are saved with the run and remembered', s1.board[0].name === 'PHL' && s1.settings.name === 'PHL', JSON.stringify(s1.board));
+  check('the table sits beside the run on a wide screen, inside the page', await G(page, () => { const a = document.querySelector('.over-main').getBoundingClientRect(), b = document.querySelector('.over-board').getBoundingClientRect(), p = document.querySelector('.screen:not(.hidden) .panel').getBoundingClientRect(); return b.left >= a.right && p.top >= 0 && p.bottom <= innerHeight; }));
+  await page.screenshot({ path: 'shots/board-over.png' });
+  await page.keyboard.press('Enter');
+  check('Enter then rides again', await until(page, () => window.__ldn.state === 'playing'));
+
+  await finish(page, 20000, 1100);
+  check('next time the initials are filled in and OK is already chosen', await letters(page) === 'PHL' && await slot(page) === 3 && await page.getByText('No. 4 on the leaderboard').isVisible());
+  await page.keyboard.press('Enter');
+  t = await rows(page);
+  check('one press keeps them', t[3].name === 'PHL' && t[3].me && t[5].name === 'PHL' && !t[5].me, JSON.stringify(t.map(r => r.name)));
+
+  await finish(page, 420, 61);
+  check('a run short of the table says what it takes', !(await G(page, () => window.__ldn.ui.entering)) && await page.getByText('Wiped out!').isVisible() && await page.getByText('3,500 gets you on the table').isVisible() && (await rows(page)).every(r => !r.me));
+
+  await finish(page, 9000, 500);
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  check('the arrow keys move along the letters', await slot(page) === 0);
+  await page.keyboard.press('ArrowUp');
+  const up = await letters(page);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  check('and change one: up for the next letter, down for the one before', up === 'QHL' && await letters(page) === 'OHL', up + ' ' + await letters(page));
+  await page.keyboard.press('Enter');
+  check('the changed initials go on this run only', (await saved(page)).board.map(e => e.name).join() === 'PHL,PHL,OHL' && (await saved(page)).settings.name === 'OHL', JSON.stringify((await saved(page)).board.map(e => e.name)));
+
+  await page.reload();
+  await until(page, () => window.__ldn && window.__ldn.state === 'menu' && window.__ldn.frames > 2, 20000);
+  await page.click('.screen.menu [data-a=board]');
+  t = await rows(page);
+  check('the table survives a reload', t[3].name === 'PHL' && t[3].score === '20,000' && t.filter(r => !r.house).length === 3 && t.every(r => !r.me), JSON.stringify(t.map(r => r.name)));
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  await page.click('.screen.menu [data-a=settings]');
+  await page.click('.screen:not(.hidden) [data-a=reset]'); await page.click('.screen:not(.hidden) [data-a=reset]');
+  await page.click('.screen:not(.hidden) [data-a=back]');
+  await page.click('.screen.menu [data-a=board]');
+  check('Reset progress clears the player\'s lines', (await rows(page)).every(r => r.house) && (await saved(page)).board.length === 0);
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+
+  // a save from before the leaderboard: its best run goes on the table
+  ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(k => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ version: 1, best: { score: 7777, distance: 400, coins: 3, multiplier: 2 }, totals: { runs: 4, coins: 30, distance: 900, tricks: 2 }, wallet: 30 })); }, KEY);
+  page = await open(ctx, 'seed=5');
+  await page.click('.screen.menu [data-a=board]');
+  t = await rows(page);
+  check('an older save puts its best score on the table', t[6].name === 'YOU' && t[6].score === '7,777' && !t[6].house, JSON.stringify(t[6]));
+  await ctx.close();
+
+  // ---- phone, touch
+  ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  page = await open(ctx, 'seed=5');
+  check('the home screen buttons fit a phone: Leaderboard under PLAY, the other two side by side', await G(page, () => {
+    const r = q => document.querySelector(q).getBoundingClientRect();
+    const a = r('.screen.menu [data-a=play]'), d = r('.screen.menu [data-a=board]'), b = r('.screen.menu [data-a=how]'), c = r('.screen.menu [data-a=settings]');
+    const fits = el => el.scrollWidth <= el.clientWidth + 1;
+    return a.bottom <= d.top && d.bottom <= b.top && Math.abs(b.top - c.top) < 2 && b.right <= c.left && c.right <= innerWidth && c.bottom <= innerHeight && fits(document.querySelector('.screen.menu [data-a=how]')) && fits(document.querySelector('.screen.menu [data-a=settings]'));
+  }));
+  await finish(page, 6000, 480);
+  check('on a phone the initials have arrows to tap', await page.getByText('Tap the arrows').isVisible() && await page.locator('.initials .slot button').count() === 6);
+  await page.tap('.initials .slot[data-slot="0"] [data-step="1"]'); await page.tap('.initials .slot[data-slot="0"] [data-step="1"]');
+  await page.tap('.initials .slot[data-slot="2"] [data-step="-1"]');
+  check('tapping the arrows changes the letters', await letters(page) === 'CA9' && await slot(page) === 2, await letters(page));
+  await page.tap('.initials .slot[data-slot="1"] b');
+  check('tapping a letter chooses it', await slot(page) === 1);
+  await page.screenshot({ path: 'shots/board-phone-initials.png' });
+  await page.tap('.screen:not(.hidden) [data-a=ok]');
+  t = await rows(page);
+  check('OK keeps them and shows the table', t[6].name === 'CA9' && t[6].me && (await saved(page)).board[0].name === 'CA9', JSON.stringify(t[6]));
+  check('the table fits the width of a phone', await G(page, () => { const p = document.querySelector('.screen:not(.hidden) .panel').getBoundingClientRect(); return p.left >= 0 && p.right <= innerWidth && [...document.querySelectorAll('.screen:not(.hidden) .board .row')].every(r => r.scrollWidth <= r.clientWidth + 1); }));
+  await page.screenshot({ path: 'shots/board-phone-over.png' });
+  await page.tap('.screen:not(.hidden) [data-a=restart]');
+  check('RIDE AGAIN starts the next run', await until(page, () => window.__ldn.state === 'playing'));
+  await ctx.close();
+
+  // ---- controller, on a television
+  const XBOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox Series X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+  ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, userAgent: XBOX });
+  await ctx.addInitScript(() => {
+    const pad = { id: 'Test controller', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    window.__pad = pad;
+    navigator.getGamepads = () => [pad, null, null, null];
+  });
+  page = await open(ctx, 'seed=5&quality=low');
+  const frames = async n => { const f0 = await G(page, () => window.__ldn.frames); await until(page, f => window.__ldn.frames >= f, 8000, f0 + n); };
+  const set = (i, on) => G(page, ([i, on]) => { const b = window.__pad.buttons[i]; b.pressed = on; b.value = on ? 1 : 0; }, [i, on]);
+  const press = async i => { await set(i, true); await frames(1); await set(i, false); await frames(1); };
+  const focus = () => G(page, () => { const b = document.querySelector('.padfocus'); return b ? (b.dataset.a || '?') : ''; });
+  const B = { a: 0, b: 1, up: 12, down: 13, left: 14, right: 15 };
+  await press(B.down); await press(B.down);
+  check('the controller reaches Leaderboard under PLAY', await focus() === 'board', await focus());
+  await press(B.a);
+  check('A opens it, with Back highlighted', await page.getByRole('heading', { name: 'Leaderboard' }).isVisible() && await focus() === 'back' && (await rows(page)).length === 10);
+  check('the table is clear of the edges of the television', await G(page, () => { const p = document.querySelector('.screen:not(.hidden) .panel').getBoundingClientRect(); return p.top >= 1080 * 0.025 && p.bottom <= 1080 * 0.975; }));
+  await page.screenshot({ path: 'shots/board-tv-table.png' });
+  await press(B.b);
+  check('B goes back', await state(page) === 'menu' && !(await G(page, () => window.__ldn.ui.panelOpen)));
+  await finish(page, 6000, 480);
+  check('with a controller the initials say which buttons to use', await page.getByText('Up and down change a letter').isVisible() && await slot(page) === 0 && await focus() === '');
+  await press(B.b);
+  check('B on the first letter does not leave the screen', await state(page) === 'gameover' && await slot(page) === 0);
+  await press(B.up);
+  check('up changes the letter', await letters(page) === 'BAA', await letters(page));
+  await press(B.a);
+  check('A moves to the next letter', await slot(page) === 1);
+  await press(B.down);
+  await press(B.right);
+  check('down goes back through the digits, right moves on', await letters(page) === 'B9A' && await slot(page) === 2, await letters(page));
+  await press(B.a);
+  check('A on the last letter moves to OK', await slot(page) === 3 && await G(page, () => window.__ldn.ui.entering));
+  await page.screenshot({ path: 'shots/board-tv-initials.png' });
+  await press(B.a);
+  t = await rows(page);
+  check('A on OK keeps them', !(await G(page, () => window.__ldn.ui.entering)) && t[6].name === 'B9A' && t[6].me && (await saved(page)).settings.name === 'B9A', JSON.stringify(t[6]));
+  check('and RIDE AGAIN is highlighted, without the run having restarted', await focus() === 'restart' && await state(page) === 'gameover', await focus());
+  check('the game over panel is clear of the edges of the television', await G(page, () => { const p = document.querySelector('.screen:not(.hidden) .panel').getBoundingClientRect(); return p.top >= 1080 * 0.025 && p.bottom <= 1080 * 0.975 && p.left >= 1920 * 0.03 && p.right <= 1920 * 0.97; }));
+  await page.screenshot({ path: 'shots/board-tv-over.png' });
+  await press(B.a);
+  check('A rides again', await until(page, () => window.__ldn.state === 'playing', 5000));
+  check('no frame errors on the television', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
 if (section('Controller and television layout (1920x1080, as Edge on an Xbox)')) {
   // the page itself: the loading message must come before the game's script, or the page is blank while it downloads
   const html = fs.readFileSync(file, 'utf8');
@@ -709,17 +905,20 @@ if (section('Controller and television layout (1920x1080, as Edge on an Xbox)'))
   check('the first push of the D-pad brings up the highlight, on PLAY', await focus() === 'play' && await G(page, () => document.querySelector('.ui').classList.contains('pad')), await focus());
   await page.screenshot({ path: 'shots/tv-menu.png' });
   await press(B.down);
-  check('down moves to How to play', await focus() === 'how', await focus());
+  check('down moves to Leaderboard', await focus() === 'board', await focus());
   await press(B.down);
-  check('down again moves to Settings', await focus() === 'settings', await focus());
+  check('down again moves to How to play', await focus() === 'how', await focus());
+  await press(B.right);
+  check('right moves to Settings beside it', await focus() === 'settings', await focus());
   await press(B.down);
-  check('and stops there', await focus() === 'settings', await focus());
+  check('and down stops there', await focus() === 'settings', await focus());
   await press(B.up); await press(B.up);
   check('up twice goes back to PLAY', await focus() === 'play', await focus());
   await stick(0, 1); await stick(0, 0);
-  check('the left stick moves the highlight too', await focus() === 'how', await focus());
+  check('the left stick moves the highlight too', await focus() === 'board', await focus());
   await set(B.down, true); await frames(3); await set(B.down, false); await frames(1);
-  check('a press that lasts a few slow frames still moves one button', await focus() === 'settings', await focus());
+  check('a press that lasts a few slow frames still moves one button', await focus() === 'how', await focus());
+  await press(B.right);
   await press(B.a);
   check('A opens Settings', await G(page, () => window.__ldn.ui.panelOpen) && await page.getByText('Speed effects').isVisible());
   check('the highlight starts on the first setting', (await focus()).startsWith('sound='), await focus());
@@ -735,7 +934,7 @@ if (section('Controller and television layout (1920x1080, as Edge on an Xbox)'))
   await page.screenshot({ path: 'shots/tv-settings.png' });
   await press(B.b);
   check('B goes back to the home screen', await G(page, () => !window.__ldn.ui.panelOpen && window.__ldn.state === 'menu') && await focus() === 'play', await focus());
-  await press(B.down); await press(B.a);
+  await press(B.down); await press(B.down); await press(B.a);
   check('How to play starts with the controller on a television', await G(page, () => { const h = [...document.querySelectorAll('.screen:not(.hidden) .panel h3')].map(e => e.textContent); return h[0] === 'Controller'; }));
   const top0 = await G(page, () => document.querySelector('.screen:not(.hidden)').scrollTop);
   await press(B.down); await press(B.down);

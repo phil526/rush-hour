@@ -6,8 +6,33 @@ Read this first when picking the project up in a new session.
 
 ## Where things stand (29 November 2026)
 
-Version 0.12.0 is built, tested in emulation and published (Claude link and
-GitHub Pages). It answers Philip's request of 29 November (12:50):
+Version 0.13.0 is built, tested in emulation and published (Claude link and
+GitHub Pages). It answers three requests from Philip on the evening of
+29 November: (19:37) "This game needs a leaderboard." (card pick, 19:48: "On
+each device for now") and (19:49) "Two other changes. One, when riding past
+the water to splash pedestrians, it doesn't slow you down. And two, regular
+puddles which cause you to lose a life, they need to be better telegraphed or
+a better image to be used for them to make them not look like ordinary in the
+pavement."
+
+- Leaderboard: rules in `SaveSystem.ts` (`board`, `HOUSE_SCORES`,
+  `rankFor`, `addScore`, `leaderboard`), screens in `UIManager.ts`
+  (`renderBoard`, `renderOver`, the `entry*` methods), styles at the end of
+  `ui.css`. Pictures: `node scripts/board.mjs`. The house scores are a
+  first guess from the scripted rider's scores (about 5,000 at 500 m,
+  15,000 to 23,000 at 1 km, 50,000 at 2 km); a person scores less.
+- The splash: I read his sentence as "it should not slow you down" and took
+  out the slow motion (`CFG.busStops.slowTime = 0`). He has not confirmed
+  that reading.
+- The puddles: no puddle costs a heart. I took him to mean the pothole (its
+  model is tarmac full of water), the manhole and the drain, and marked all
+  three (`EntityViews.makeHazard`, `HAZARD`, textures in `extras.ts`).
+  Pictures: `node scripts/scene.mjs hazards` and `hazardsFar`. He has not
+  confirmed that reading either.
+- Long test runs: Philip chose (29 November) to have them run on his own
+  computer, DESKTOP-0HVPDEM, through Remote Control. See project memory.
+
+Before that, version 0.12.0 answered Philip's request of 29 November (12:50):
 "optimise all my games to work on the edge browser on my xbox as well".
 
 - What Edge on an Xbox does (read on the web, NOT seen on a console): the
@@ -110,7 +135,8 @@ Both are done:
   `PedestrianManager.update()` when the bike is on the ground inside the
   puddle in the left-hand lane; it emits `soak`, which `World` scores
   (`ScoreSystem.addSoak`) and `GameStateManager` turns into water
-  (`Effects.water`), slow motion (`slow`) and a camera glance. Tuning is
+  (`Effects.water`) and a camera glance (and, until 0.13.0, slow motion:
+  `slow`, now off). Tuning is
   `CFG.busStops`.
 
 He has not seen any of this move yet. Nothing is waiting on a choice from him
@@ -170,10 +196,10 @@ power-ups were brought forward from Phase 4.
 Nothing has been confirmed on a real device yet.
 
 - Playable link: https://claude.ai/artifact/JzXtGSkcsXtuN8B3dmoaoW
-- Art requests for Philip (Claude Doc, 19 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
+- Art requests for Philip (Claude Doc, 20 ChatGPT prompts): https://claude.ai/artifact/59noMv2YPPgpMtjSVxZxWi
   (same content as `docs/ART_REQUESTS_PHASE2.md`; keep the two in step)
 - Source: `/mnt/project-files/ldn-rush/` (this folder)
-- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.12.0.html`
+- Single-file build: `/mnt/project-files/ldn-rush/builds/rush-hour-0.13.0.html`
   (earlier builds are kept beside it)
 - GitHub: Philip asked (28 November, 15:37) to push the game to GitHub. The
   repository is `phil526/rush-hour` (he created it at 15:53; pull request 1 with
@@ -335,9 +361,8 @@ there is no rumble.
 
 The title screen, the logo's entrance, the arcade buttons and the bus stop
 soaking (0.9.0) have only been seen in still screenshots and as numbers. The
-logo sting and the soaking sound are unheard. The half second of slow motion
-at a soaking is a guess at what feels good; `CFG.busStops.slowTime = 0` turns
-it off. The points pop-up can overlap the queue's speech bubbles. The logo,
+logo sting and the soaking sound are unheard. The slow motion at a soaking
+was removed in 0.13.0 at Philip's request (`CFG.busStops.slowTime`). The points pop-up can overlap the queue's speech bubbles. The logo,
 the buttons and their icons are code-made stand-ins for production artwork.
 
 The pedal button (0.8.0) has no stamina limit and has only been checked as
