@@ -5,6 +5,12 @@ same change as the work.
 
 ## Waiting on Philip
 
+- [ ] Try 0.12.0 on the Xbox (Edge, https://phil526.github.io/rush-hour/):
+      hold Menu and choose "Use game controls", hold View for full screen.
+      Does it load, does the controller work in the menus and in a run, is
+      anything cut off at the edges of the television, is it smooth? If it
+      does not start, what does the screen say (it now shows the error)?
+      Which Xbox is it (Series X, Series S or an Xbox One)?
 - [ ] Look at the three driver characters (0.11.0) on the home screen and
       in a run: are they angry and funny enough, the right size at the
       window, and is it right that the van's mate (not its driver) leans out
@@ -84,6 +90,11 @@ same change as the work.
 
 ## Later
 
+- [ ] Let the controller's buttons be changed in Settings, and show the
+      controller's buttons there on a television instead of the keyboard's.
+- [ ] Controller rumble on a knock (`vibrationActuator`), once the game has
+      been played on the Xbox.
+
 - [ ] Slow-motion power-up.
 - [ ] District unlock screen, Brixton as the second district.
 - [ ] Bike garage and character customisation.
@@ -92,6 +103,14 @@ same change as the work.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Done in 0.12.0
+
+- [x] Philip's request (29 November, 12:50): "optimise all my games to work
+      on the edge browser on my xbox as well". Controller play and
+      controller menus, the television layout, the 1080-line cap, Low
+      graphics on an Xbox One, Back pauses, the loading message and start-up
+      error on the page. 50 new browser checks. Not tried on a console.
 
 ## Done in 0.11.0
 

@@ -2,6 +2,57 @@
 
 Newest first. Dates are UK dates.
 
+## 0.12.0 (29 November 2026): the Xbox, a controller and a television
+
+Philip said (12:50): "optimise all my games to work on the edge browser on
+my xbox as well".
+
+Nothing here has been tried on a real Xbox. It was built from what Microsoft
+and players have written about the Edge browser on the console, and tested
+in a desktop browser pretending to be one (an Xbox's browser name, a 1920 x
+1080 page and a stand-in controller).
+
+- **How Edge on an Xbox treats a controller.** By default the controller
+  drives a mouse pointer and B means "go back a page", so a web game gets no
+  controller at all. The player has to **hold the Menu button and choose
+  "Use game controls"** (Edge may offer the same in a pop-up). Holding the
+  View button switches full screen. The home screen and How to play now say
+  so whenever the game is on an Xbox.
+- **Controller play.** Any standard controller, on any device: left stick or
+  D-pad left and right change lane, A or up hops (and tricks in the air), B
+  or down ducks, X tricks, the right trigger or bumper pedals faster, the
+  left trigger or bumper brakes, Y or Menu pauses. A push of the stick is
+  one lane however long it is held.
+- **Controller menus.** A white ring marks the highlighted button. The stick
+  or D-pad moves it, A presses it, B goes back (closes Settings or How to
+  play, resumes from pause), the right stick scrolls a long page. A held
+  direction repeats. The first touch of the controller only brings the
+  highlight up; using the mouse, a key or the screen again puts it away.
+- **Reminders.** With a controller in use the strip at the bottom of a run
+  shows the controller's buttons in their colours, the first-run hints speak
+  of the stick and A and B, and How to play starts with the controller.
+- **Television layout.** On an Xbox (or with `?tv`) the whole interface is
+  drawn larger, by the page height over 720 (one and a half times at 1080
+  lines), and kept about 3% clear of every edge, since many televisions cut
+  the edges off. No touch buttons are shown unless the screen is touched.
+- **Picture.** On a television the picture is never drawn with more than
+  1080 lines, even when the console says the screen is 4K. Graphics start on
+  High on a Series console and on Low on an Xbox One, whose browser is known
+  to struggle with 3D; Settings still overrides it.
+- **The Back button.** If the browser is still in its own controls and B (or
+  Back) is pressed, the game no longer leaves the page: it pauses instead.
+- **Never a blank page.** The game is one 14 MB file, and the whole of it
+  used to sit in the page's head, so a slow machine showed a blank page
+  until every byte had arrived. The page now paints "LOADING RUSH HOUR…"
+  first and loads the game after it. If the game cannot start, the page
+  says so and shows the error, instead of staying blank; a browser too old
+  for the game is told that.
+- **Keys and buttons together.** If a browser sends a controller press as
+  an arrow key as well, the press counts once.
+- Tests: 43 simulation tests; 254 browser checks (50 new: the Xbox page,
+  the controller in menus and in a run, the television layout, the Back
+  button, 4K, an Xbox One).
+
 ## 0.11.0 (28 November 2026): the angry drivers are characters, and a polished coin
 
 Philip said (17:08): "We need character models for the angry passengers

@@ -9,7 +9,7 @@ and squeezing past rush-hour traffic whose drivers lean out of their windows
 to shake a fist at you. At zebra crossings people step into the road, leap
 out of your way and tell you what they think.
 
-**Status: playable prototype, version 0.11.0 (28 November 2026).** New in 0.11.0: the angry people leaning out of the taxi, the van and the bus are character models now (generated 3D models in the rider's style, shaking their fists; cars borrow the same three), and the coin has been rebuilt in Blender as a chunky gold piece with a polished finish that catches the light as it spins. New in 0.10.0: the rider's little sister rides on the back of his bike on the home screen, standing on the pegs and waving (a generated 3D model, like the rider). 0.9.1 made the rider pedal in a straight line on the home screen. New in 0.9.0: a new title screen (the rider with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider, his little sister and the three angry drivers are 3D models generated from character art (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
+**Status: playable prototype, version 0.12.0 (29 November 2026).** New in 0.12.0: it can be played with a controller, and it is set up for the Edge browser on an Xbox and a television (larger interface kept clear of the screen's edges, controller menus, a loading message instead of a blank page; not yet tried on a real Xbox, see "On an Xbox" below). New in 0.11.0: the angry people leaning out of the taxi, the van and the bus are character models now (generated 3D models in the rider's style, shaking their fists; cars borrow the same three), and the coin has been rebuilt in Blender as a chunky gold piece with a polished finish that catches the light as it spins. New in 0.10.0: the rider's little sister rides on the back of his bike on the home screen, standing on the pegs and waving (a generated 3D model, like the rider). 0.9.1 made the rider pedal in a straight line on the home screen. New in 0.9.0: a new title screen (the rider with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider, his little sister and the three angry drivers are 3D models generated from character art (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
 Still temporary and made in code: the road, buildings, bridge, sky and skyline, shout bubbles, the logo (drawn in code from the ChatGPT sheets, lettering from the open-source Bungee typeface), the buttons and HUD, and every sound effect. None of the Blender models has been approved yet, and nothing has been played on a real device.
 
 Built with Three.js, TypeScript and Vite. Runs in a browser on phones, tablets
@@ -46,22 +46,42 @@ address it prints on the phone.
 ```bash
 npm run build      # type-check, then build dist/index.html (one self-contained file)
 npm run preview    # serve the built file at http://localhost:4173
-npm test           # 38 headless tests (no browser needed)
-npm run e2e        # 151 browser checks against dist/ (needs Playwright + Chromium)
+npm test           # 43 headless tests (no browser needed)
+npm run e2e        # 254 browser checks against dist/ (needs Playwright + Chromium)
 ```
 
 ## Controls
 
-| Action | Touch | Keyboard (default) |
-| --- | --- | --- |
-| Change lane | Swipe left or right | A / D or Left / Right |
-| Bunny hop | Swipe up, or the HOP button | W, Up or Space |
-| Trick (in the air) | Swipe up again, tap, or the TRICK button | W / Up / Space again, or E |
-| Flip (off a ramp) | Automatic | Automatic |
-| Duck (drop fast in the air) | Swipe down | S or Down |
-| Pedal faster (more speed, extra points) | Hold the PEDAL button | Hold F |
-| Brake (a skid, foot down) | Hold the BRAKE button | Hold Shift |
-| Pause | Pause button | Esc |
+| Action | Touch | Keyboard (default) | Controller |
+| --- | --- | --- | --- |
+| Change lane | Swipe left or right | A / D or Left / Right | Left stick or D-pad, left and right |
+| Bunny hop | Swipe up, or the HOP button | W, Up or Space | A, or up |
+| Trick (in the air) | Swipe up again, tap, or the TRICK button | W / Up / Space again, or E | A again, or X |
+| Flip (off a ramp) | Automatic | Automatic | Automatic |
+| Duck (drop fast in the air) | Swipe down | S or Down | B, or down |
+| Pedal faster (more speed, extra points) | Hold the PEDAL button | Hold F | Hold RT (or RB) |
+| Brake (a skid, foot down) | Hold the BRAKE button | Hold Shift | Hold LT (or LB) |
+| Pause | Pause button | Esc | Y, or Menu |
+
+In menus a controller moves a white highlight with the stick or D-pad; A
+presses the highlighted button, B goes back, the right stick scrolls. The
+controller's buttons cannot be changed yet.
+
+### On an Xbox (Edge browser)
+
+Open https://phil526.github.io/rush-hour/ in Microsoft Edge on the console.
+
+1. Edge starts with the controller driving a pointer, and the game cannot see
+   it. **Hold the Menu button (☰) and choose "Use game controls"**. Hold it
+   again to get the pointer back.
+2. **Hold the View button (⧉)** for full screen.
+3. If the picture has a border, or looks soft: Xbox Settings > General > TV &
+   display options > Video fidelity & overscan, and untick "Apps can add a
+   border".
+
+The game notices an Xbox by the browser's name and switches to its
+television layout by itself; `?tv` forces that layout anywhere. None of this
+has been tried on a real console yet.
 
 Every keyboard control can be changed in Settings. Swipe length can be set to
 Short, Normal or Long. Sound, music (On, Quiet or Off) and the speed effects
@@ -87,6 +107,7 @@ Add these after the address, for example `?seed=22&bot&autostart`.
 | `?quality=low\|medium\|high` | Forces a graphics level |
 | `?nomodels` | Uses the code-made versions even where a 3D model exists |
 | `?fps` | Shows frame rate, draw calls and triangle count |
+| `?tv` | The television layout (larger interface, safe margins, 1080-line picture cap), as on an Xbox |
 
 ## Project layout
 
@@ -127,11 +148,12 @@ docs          the original brief and the art requests for the next milestone
 
 ## What was tested, and what was not
 
-Tested (28 November 2026): the simulation tests, and the browser checks in
-headless Chromium at desktop (1280x720, keyboard and mouse) and phone
-(390x844, emulated touch) sizes, including the artifact page under the strict
+Tested (29 November 2026): the simulation tests, and the browser checks in
+headless Chromium at desktop (1280x720, keyboard and mouse), phone
+(390x844, emulated touch) and television (1920x1080 with an Xbox's browser
+name and a stand-in controller) sizes, including the artifact page under the strict
 content security policy it is published with.
 
-Not tested: any real phone, tablet or desktop GPU; real frame rates; Safari
+Not tested: any real phone, tablet, Xbox, controller or desktop GPU; real frame rates; Safari
 and Firefox; the sounds and the music (the test machine has no audio
 output, so nothing has been heard, only measured). See `HANDOFF.md` for the full list of known limitations.

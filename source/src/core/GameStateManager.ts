@@ -34,6 +34,7 @@ export interface GameOptions {
   quality: Quality | null;
   models: boolean | null;
   fps: boolean;
+  tv?: boolean;         // the television layout, as on an Xbox
 }
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0 };
@@ -70,6 +71,8 @@ export class GameStateManager {
   private zoneAnnounced = false;
   frames = 0;
   lastError = '';
+  /** Running in a console's browser on a television (see the constructor). */
+  tv = false;
 
   constructor(private host: HTMLElement, private opts: GameOptions) {
     const canvas = document.createElement('canvas');
@@ -91,7 +94,12 @@ export class GameStateManager {
 
     this.input = new InputManager(host);
     this.input.onFirstGesture = () => this.audio.unlock();
+    // a console's browser may not let sound start on the first controller press: try again on each, except while paused
+    this.input.onGesture = () => { if (this.state !== 'paused') this.audio.resume(); };
     this.input.onPause = () => this.togglePause();
+    this.input.onPadNav = dir => this.ui.padNav(dir);
+    this.input.onPadScroll = px => this.ui.padScroll(px);
+    this.input.onDevice = () => this.ui.deviceChanged();
 
     this.ui = new UIManager(host, this.save, this.input, {
       play: () => this.startRun(),
@@ -105,6 +113,15 @@ export class GameStateManager {
       logoIn: () => this.audio.logoSting(),
     });
     this.ui.showFps = opts.fps;
+    // a console's browser on a television (0.12.0): a bigger interface kept inside the screen's safe area, a
+    // picture of at most 1080 lines, and a tip about the controller. `?tv` forces it for testing.
+    this.tv = !!opts.tv || /Xbox/i.test(navigator.userAgent);
+    if (this.tv) {
+      this.renderer.maxLines = 1080;
+      this.renderer.setQuality(this.renderer.quality);
+      this.ui.setTv(true);
+      this.guardBack();
+    }
 
     this.wireEvents();
     this.applySettings();
@@ -117,7 +134,7 @@ export class GameStateManager {
     // Enter starts or restarts from the keyboard
     window.addEventListener('keydown', e => {
       if (e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
-      if (this.input.captureKey || this.ui.panelOpen) return;
+      if (this.input.captureKey || this.ui.panelOpen || this.input.padJustActed) return;
       if (this.state === 'menu' || this.state === 'gameover') { e.preventDefault(); this.audio.unlock(); this.startRun(); }
       else if (this.state === 'paused') { e.preventDefault(); this.resume(); }
     });
@@ -227,7 +244,9 @@ export class GameStateManager {
     this.input.bindings = s.bindings;
     this.input.swipeSensitivity = s.swipe;
     const mobile = matchMedia('(pointer: coarse)').matches;
-    const q: Quality = this.opts.quality ?? (s.quality === 'auto' ? (mobile ? 'medium' : 'high') : s.quality);
+    // the Xbox One generation is far weaker than its browser's name suggests: Auto starts it on Low
+    const old = /Xbox One/i.test(navigator.userAgent);
+    const q: Quality = this.opts.quality ?? (s.quality === 'auto' ? (old ? 'low' : mobile && !this.tv ? 'medium' : 'high') : s.quality);
     if (q !== this.renderer.quality) this.renderer.setQuality(q);
     this.effects.enabled = true;
     const models = this.opts.models ?? s.models;
@@ -335,7 +354,22 @@ export class GameStateManager {
     }
   }
 
+  /**
+   * In Edge on Xbox the B button means "back" until the player chooses "Use game controls", and going back would
+   * leave the game. One extra history entry absorbs it: the page stays, and B closes a panel or pauses instead.
+   */
+  private guardBack(): void {
+    try {
+      history.pushState({ rushHour: 1 }, '');
+      window.addEventListener('popstate', () => {
+        try { history.pushState({ rushHour: 1 }, ''); } catch { /* not allowed here: nothing to guard */ }
+        if (this.state === 'playing') this.pause(); else this.ui.padNav('back');
+      });
+    } catch { /* a sandboxed page cannot touch history */ }
+  }
+
   private tick(now: number): void {
+    this.input.pollPad(now);
     const real = clamp((now - this.lastTime) / 1000, 0, 0.1);
     this.lastTime = now;
     this.clock += real;

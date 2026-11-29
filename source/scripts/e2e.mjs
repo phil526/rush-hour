@@ -670,6 +670,161 @@ if (section('Title screen (desktop 1280x720)')) {
   await ctx.close();
 }
 
+// ------------------------------------------------------------ controller and television (0.12.0)
+if (section('Controller and television layout (1920x1080, as Edge on an Xbox)')) {
+  // the page itself: the loading message must come before the game's script, or the page is blank while it downloads
+  const html = fs.readFileSync(file, 'utf8');
+  const at = t => html.indexOf(t);
+  check('the loading message comes before the game script in the page', at('id="preboot"') > 0 && at('id="preboot"') < at('<script type="module"'), `${at('id="preboot"')} ${at('<script type="module"')}`);
+  check('a browser too old for the game is told so', /<script nomodule>[^<]*NEWER BROWSER/.test(html));
+
+  const XBOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox Series X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, userAgent: XBOX });
+  // a stand-in controller: the page reads it through the same call as a real one
+  await ctx.addInitScript(() => {
+    const pad = { id: 'Test controller', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    window.__pad = pad;
+    navigator.getGamepads = () => [pad, null, null, null];
+  });
+  const page = await open(ctx, 'seed=5');
+  const frames = async n => { const f0 = await G(page, () => window.__ldn.frames); await until(page, f => window.__ldn.frames >= f, 8000, f0 + n); };
+  const set = (i, on) => G(page, ([i, on]) => { const b = window.__pad.buttons[i]; b.pressed = on; b.value = on ? 1 : 0; }, [i, on]);
+  // one frame down, one frame up: the test browser draws a few frames a second, and a longer hold would auto-repeat
+  const press = async i => { await set(i, true); await frames(1); await set(i, false); await frames(1); };
+  const stick = async (x, y) => { await G(page, ([x, y]) => { window.__pad.axes[0] = x; window.__pad.axes[1] = y; }, [x, y]); await frames(1); };
+  const focus = () => G(page, () => { const b = document.querySelector('.padfocus'); return b ? (b.dataset.a || b.dataset.set + '=' + b.dataset.v || b.dataset.bind || '?') : ''; });
+  const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, menu: 9, up: 12, down: 13, left: 14, right: 15 };
+
+  check('the game knows it is on a television', await G(page, () => window.__ldn.tv === true && document.querySelector('.ui').classList.contains('tv')));
+  check('the loading message has gone', await G(page, () => !document.getElementById('preboot')));
+  check('the interface is drawn one and a half times larger at 1080 lines', await G(page, () => { const z = getComputedStyle(document.querySelector('.ui')).zoom; return Math.abs(parseFloat(z) - 1.5) < 0.01; }), await G(page, () => getComputedStyle(document.querySelector('.ui')).zoom));
+  check('graphics start on High on a Series console', await G(page, () => window.__ldn.renderer.quality === 'high'));
+  check('the home screen says how to hand the controller to the game', await page.getByText('Use game controls').first().isVisible());
+  const inside = sel => G(page, sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= 1920 * 0.03 && r.right <= 1920 * 0.97 && r.top >= 1080 * 0.025 && r.bottom <= 1080 * 0.975; }, sel);
+  check('the home screen buttons are clear of the edges of the screen', await inside('.screen.menu [data-a=play]') && await inside('.screen.menu [data-a=settings]') && await inside('.menu-top .wallet'));
+  check('nothing is highlighted before the controller is touched', await focus() === '' && await G(page, () => !document.querySelector('.ui').classList.contains('pad')));
+
+  // menus
+  await press(B.down);
+  check('the first push of the D-pad brings up the highlight, on PLAY', await focus() === 'play' && await G(page, () => document.querySelector('.ui').classList.contains('pad')), await focus());
+  await page.screenshot({ path: 'shots/tv-menu.png' });
+  await press(B.down);
+  check('down moves to How to play', await focus() === 'how', await focus());
+  await press(B.down);
+  check('down again moves to Settings', await focus() === 'settings', await focus());
+  await press(B.down);
+  check('and stops there', await focus() === 'settings', await focus());
+  await press(B.up); await press(B.up);
+  check('up twice goes back to PLAY', await focus() === 'play', await focus());
+  await stick(0, 1); await stick(0, 0);
+  check('the left stick moves the highlight too', await focus() === 'how', await focus());
+  await set(B.down, true); await frames(3); await set(B.down, false); await frames(1);
+  check('a press that lasts a few slow frames still moves one button', await focus() === 'settings', await focus());
+  await press(B.a);
+  check('A opens Settings', await G(page, () => window.__ldn.ui.panelOpen) && await page.getByText('Speed effects').isVisible());
+  check('the highlight starts on the first setting', (await focus()).startsWith('sound='), await focus());
+  await press(B.down); await press(B.down);
+  const before = await G(page, () => window.__ldn.save.data.settings.speedFx);
+  const on = await focus();
+  await press(on === 'speedfx=1' ? B.right : B.left);
+  const other = await focus();
+  await press(B.a);
+  check('A changes the highlighted setting', (await G(page, () => window.__ldn.save.data.settings.speedFx)) !== before && other.startsWith('speedfx='), `${on} -> ${other}`);
+  check('and the highlight stays where it was', await focus() === other, await focus());
+  await press(on === 'speedfx=1' ? B.left : B.right); await press(B.a);
+  await page.screenshot({ path: 'shots/tv-settings.png' });
+  await press(B.b);
+  check('B goes back to the home screen', await G(page, () => !window.__ldn.ui.panelOpen && window.__ldn.state === 'menu') && await focus() === 'play', await focus());
+  await press(B.down); await press(B.a);
+  check('How to play starts with the controller on a television', await G(page, () => { const h = [...document.querySelectorAll('.screen:not(.hidden) .panel h3')].map(e => e.textContent); return h[0] === 'Controller'; }));
+  const top0 = await G(page, () => document.querySelector('.screen:not(.hidden)').scrollTop);
+  await press(B.down); await press(B.down);
+  check('down scrolls a long page when there is no button below', await G(page, () => document.querySelector('.screen:not(.hidden)').scrollTop) > top0);
+  await G(page, () => { window.__pad.axes[3] = -1; }); await frames(4); await G(page, () => { window.__pad.axes[3] = 0; });
+  check('the right stick scrolls it back up', await until(page, t => document.querySelector('.screen:not(.hidden)').scrollTop < t, 3000, (await G(page, () => document.querySelector('.screen:not(.hidden)').scrollTop)) + 1) || await G(page, () => document.querySelector('.screen:not(.hidden)').scrollTop === 0));
+  await press(B.b);
+
+  // a run
+  await press(B.a);
+  check('A on PLAY starts a run', await until(page, () => window.__ldn.state === 'playing', 5000));
+  await noCollide(page);
+  await frames(4);
+  check('that press does not also make him hop', (await P(page)).grounded);
+  check('the reminder strip shows controller buttons, and no touch buttons', await G(page, () => document.querySelectorAll('.keys kbd.pb').length === 7 && document.querySelector('.touch').classList.contains('hidden') && !document.querySelector('.keys').classList.contains('hidden')));
+  check('the HUD is clear of the edges of the screen', await inside('.hud-tl') && await inside('.hud-tr') && await inside('.keys'));
+  await page.screenshot({ path: 'shots/tv-run.png' });
+  const lane0 = (await P(page)).lane;
+  await press(B.right);
+  check('D-pad right changes lane', await until(page, l => window.__ldn.world.player.lane === l, 3000, lane0 + 1) || lane0 === 2, `${lane0} -> ${(await P(page)).lane}`);
+  const lane1 = (await P(page)).lane;
+  await stick(-1, 0); await frames(6);
+  check('holding the stick left moves one lane, not two', (await P(page)).lane === lane1 - 1, `${lane1} -> ${(await P(page)).lane}`);
+  await stick(0, 0);
+  // a browser that sends an arrow key as well as the controller press must still move one lane
+  const lane2 = (await P(page)).lane;
+  await G(page, () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', key: 'ArrowRight' })); const b = window.__pad.buttons[15]; b.pressed = true; b.value = 1; });
+  await frames(3);
+  await G(page, () => { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight', key: 'ArrowRight' })); const b = window.__pad.buttons[15]; b.pressed = false; b.value = 0; });
+  await frames(6);
+  check('a press that arrives as a key and a button counts once', (await P(page)).lane === lane2 + 1, `${lane2} -> ${(await P(page)).lane}`);
+  await set(B.a, true);
+  check('A hops', await until(page, () => !window.__ldn.world.player.grounded, 3000));
+  await set(B.a, false);
+  await until(page, () => window.__ldn.world.player.grounded, 5000);
+  await set(B.b, true);
+  check('B ducks while it is held', await until(page, () => window.__ldn.world.player.crouching, 3000));
+  await set(B.b, false);
+  await until(page, () => !window.__ldn.world.player.crouching, 5000);
+  await set(B.rt, true);
+  check('the right trigger pedals faster', await until(page, () => window.__ldn.world.player.sprinting, 3000));
+  await set(B.rt, false);
+  check('and letting go stops', await until(page, () => !window.__ldn.world.player.sprinting, 3000));
+  await set(B.lt, true);
+  check('the left trigger brakes', await until(page, () => window.__ldn.world.player.braking, 3000));
+  await set(B.lt, false);
+  await press(B.y);
+  check('Y pauses', await state(page) === 'paused');
+  check('the pause menu is highlighted on RESUME', await focus() === 'resume', await focus());
+  await page.screenshot({ path: 'shots/tv-pause.png' });
+  await press(B.b);
+  check('B resumes', await state(page) === 'playing');
+  await press(B.menu);
+  check('the Menu button pauses too', await state(page) === 'paused');
+  await press(B.a);
+  check('A on RESUME carries on', await state(page) === 'playing');
+  // Edge on Xbox treats B as "back" until the player switches to game controls: the game must survive it
+  const url = page.url();
+  await G(page, () => history.back());
+  await page.waitForTimeout(600);
+  check('the browser\'s Back does not leave the game: it pauses it', page.url() === url && await state(page) === 'paused', page.url() + ' ' + await state(page));
+  // moving the mouse (on a console, the browser's own pointer) hands the screen back to the pointer
+  await page.mouse.move(700, 200); await page.mouse.move(960, 300, { steps: 4 });
+  check('moving the pointer removes the highlight and shows the pointer again', await G(page, () => !document.querySelector('.ui').classList.contains('pad') && !document.querySelector('.padfocus')));
+  await press(B.down);
+  check('and the controller brings it back', await focus() === 'resume', await focus());
+  // so does a click
+  await page.mouse.click(960, 300);
+  check('using the pointer again removes the highlight', await G(page, () => !document.querySelector('.ui').classList.contains('pad') && !document.querySelector('.padfocus')));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+
+  // a 4K television: the page is 1080 lines of 2 pixels each, and the game still draws 1080
+  const uhd = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2, userAgent: XBOX });
+  const big = await open(uhd, 'seed=5');
+  check('on a 4K screen the picture is 1080 lines, not 2160', await G(big, () => { const c = document.querySelector('canvas.game'); return c.height === 1080 && c.width === 1920; }), await G(big, () => { const c = document.querySelector('canvas.game'); return c.width + 'x' + c.height; }));
+  await uhd.close();
+  // an Xbox One is much slower: Auto starts it on Low. And a phone is not a television.
+  const old = await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox One) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0' });
+  const one = await open(old, 'seed=5');
+  check('an Xbox One starts on Low graphics', await G(one, () => window.__ldn.renderer.quality === 'low' && window.__ldn.tv));
+  check('at 720 lines the interface is not enlarged', await G(one, () => Math.abs(parseFloat(getComputedStyle(document.querySelector('.ui')).zoom) - 1) < 0.01));
+  await old.close();
+  const plain = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const pc = await open(plain, 'seed=5');
+  check('a computer gets no television layout and no Xbox tip', await G(pc, () => !window.__ldn.tv && !document.querySelector('.ui').classList.contains('tv') && document.querySelector('.xbox-tip').classList.contains('hidden')));
+  await plain.close();
+}
+
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(`\n${passed} passed, ${failed} failed`);
 await browser.close(); server.close();

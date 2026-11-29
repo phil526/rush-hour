@@ -39,6 +39,9 @@ export class Renderer {
   quality: Quality = 'medium';
   maxPixelRatio = 1.5;
   pixelRatio = 1;
+  /** The most lines of picture to draw, whatever the screen has (a console on a 4K television draws 1080). */
+  maxLines = Infinity;
+  private get ratioCap(): number { return Math.min(this.maxPixelRatio, this.maxLines / Math.max(1, window.innerHeight)); }
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const mobile = matchMedia('(pointer: coarse)').matches;
@@ -115,7 +118,7 @@ export class Renderer {
   setQuality(q: Quality): void {
     this.quality = q;
     this.maxPixelRatio = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
-    this.pixelRatio = Math.min(devicePixelRatio || 1, this.maxPixelRatio);
+    this.pixelRatio = Math.min(devicePixelRatio || 1, this.ratioCap);
     this.renderer.setPixelRatio(this.pixelRatio);
     const shadows = q === 'high';
     if (this.renderer.shadowMap.enabled !== shadows) {
@@ -132,7 +135,7 @@ export class Renderer {
 
   /** Lower or raise the render resolution (used by the performance manager). */
   setPixelRatio(r: number): void {
-    r = Math.max(0.6, Math.min(this.maxPixelRatio, r));
+    r = Math.max(Math.min(0.6, this.ratioCap), Math.min(this.ratioCap, r));
     if (Math.abs(r - this.pixelRatio) < 0.01) return;
     this.pixelRatio = r;
     this.renderer.setPixelRatio(r);
