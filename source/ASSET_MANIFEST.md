@@ -1,6 +1,6 @@
 # Rush Hour: asset manifest
 
-Version 0.14.0 (0.14.0 replaced the art that was marked temporary: the painted art sheets went onto the street and Blender renders into the interface; see "What 0.14.0 added"). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
+Version 0.14.1 (0.14.1 only made the round touch buttons bigger; 0.14.0 replaced the art that was marked temporary: the painted art sheets went onto the street and Blender renders into the interface; see "What 0.14.0 added"). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
 modeller needs. Statuses:
 
 - **Placeholder**: built in code, temporary, to be replaced.

@@ -183,8 +183,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .screen.menu .btn-row .btn svg { width: 20px; height: 20px; }
 
 /* round touch buttons and the pause button, the same family */
-.tcol { display: flex; flex-direction: column; gap: 12px; }
-.tbtn { pointer-events: auto; width: 86px; height: 86px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: radial-gradient(circle at 50% 24%, #fff6b0 0%, #ffd62e 40%, #f5a300 100%); color: #d10022 !important; border: 4px solid #12203f !important; font-size: 13px; font-weight: 900; font-style: italic; letter-spacing: 0.03em; box-shadow: 0 5px 0 #0b1433, 0 9px 12px rgba(11, 18, 38, 0.35); transition: transform 0.06s; }
+.tcol { display: flex; flex-direction: column; gap: 16px; }
+.tbtn { pointer-events: auto; width: 100px; height: 100px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: radial-gradient(circle at 50% 24%, #fff6b0 0%, #ffd62e 40%, #f5a300 100%); color: #d10022 !important; border: 4px solid #12203f !important; font-size: 13px; font-weight: 900; font-style: italic; letter-spacing: 0.03em; box-shadow: 0 5px 0 #0b1433, 0 9px 12px rgba(11, 18, 38, 0.35); transition: transform 0.06s; }
 .tbtn svg { width: 38px; height: 32px; flex: none; pointer-events: none; }
 .tbtn span { pointer-events: none; line-height: 1; }
 .tbtn.down { transform: translateY(4px) scale(0.96); box-shadow: 0 1px 0 #0b1433; background: radial-gradient(circle at 50% 24%, #ff9a7a 0%, #f21b36 45%, #b3001e 100%); color: #fff !important; }
@@ -210,7 +210,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .tbtn, .pause-btn { position: relative; background: none; border-color: transparent !important; box-shadow: none; }
 .tbtn::before, .pause-btn::after { content: ""; position: absolute; inset: -14% -12.5% -11%; background: url('../../assets/ui/ldn_ui_btn_round_yellow.webp') center / 100% 100% no-repeat; pointer-events: none; }
 .tbtn > *, .pause-btn::before { position: relative; z-index: 1; }
-.tbtn { padding-bottom: 5px; }
+/* 0.14.1: the buttons are 100 px (were 86) so the words sit well inside the yellow face, whose centre is a little above the middle of the box */
+.tbtn { padding-bottom: 11px; }
 .tbtn.down { background: none; box-shadow: none; }
 .tbtn.down::before { background-image: url('../../assets/ui/ldn_ui_btn_round_red.webp'); }
 .tbtn.act.air { background: none; }
@@ -253,7 +254,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 @media (max-height: 560px) {
   .logo { margin-top: 0; width: min(46vw, 78vh, 440px); }
   .menu-top { position: absolute; left: calc(14px + var(--sal)); right: calc(14px + var(--sar)); top: calc(10px + var(--sat)); width: auto; }
-  .tbtn { width: 70px; height: 70px; font-size: 11px; } .tbtn svg { width: 30px; height: 25px; }
+  .tbtn { width: 84px; height: 84px; font-size: 11px; padding-bottom: 9px; } .tbtn svg { width: 30px; height: 25px; }
   .screen.menu { flex-direction: row; align-items: center; justify-content: space-between; padding-left: calc(28px + var(--sal)); padding-right: calc(22px + var(--sar)); background: linear-gradient(90deg, rgba(11, 18, 38, 0.55), rgba(11, 18, 38, 0) 40%, rgba(11, 18, 38, 0) 60%, rgba(11, 18, 38, 0.6)); }
   .menu-foot { max-width: 280px; gap: 8px; }
   .btn { min-height: 42px; font-size: 14px; --k: 0.33; } .btn.primary { min-height: 56px; font-size: 26px; --k: 0.42; }

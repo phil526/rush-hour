@@ -2,6 +2,35 @@
 
 Newest first. Dates are UK dates.
 
+## 0.14.1 (30 November 2026): bigger touch buttons
+
+Philip said (22:51): "Can we make the buttons a little bit bigger? They
+don't fit the letters of break and jump, so make them a little bit bigger."
+
+- The round PEDAL, BRAKE and HOP buttons are 100 px across on a phone (were
+  86) and 84 px on a phone held sideways (were 70). The words are the same
+  size as before, so they now sit well inside the yellow face.
+- Why it happened: the yellow face of the Blender button is smaller than
+  the old flat button, and its centre is a little above the middle. At 86 px
+  the corners of BRAKE reached the very edge of the face (101% of its
+  radius, measured in the test browser); a phone with a wider font pushed
+  them over. They now reach 83%, and TRICK 79%.
+- The gap between PEDAL and BRAKE went from 12 to 16 px, so the two do not
+  crowd each other.
+- "Jump" is read as the HOP button (it says TRICK in the air). The menu
+  buttons were not changed.
+
+**How it was tested.** In the cloud, in headless Chromium: 51 of 51
+simulation tests; one new browser check that measures all four words
+against the face of their button (324 checks in the suite now); the
+sections that touch the buttons were run again and passed (the phone
+section, the title screen and arcade buttons section, and the art section),
+on the build and on the page for the Claude link under its strict content
+security policy. The full suite was not run again for a change to three
+lines of the style sheet. Measured at 390 x 844, 360 x 640 and 844 x 390.
+Not tried on a real phone: the test browser's font is not the same as a
+phone's, which is why the words were given room to spare.
+
 ## 0.14.0 (30 November 2026): the temporary art replaced, and an Android test build
 
 Philip said (18:13): "Yeah, make the Android test build." and (18:14):
