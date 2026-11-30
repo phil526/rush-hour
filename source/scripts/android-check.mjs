@@ -89,11 +89,12 @@ async function waitFor(fn, timeout, arg) {
   }
   return v || false;
 }
-/** A real finger tap on the middle of an element. */
+/** A real finger tap on the middle of an element. `pageTop` is where the page starts on the screen, in screen pixels. */
+let pageTop = 0;
 async function tap(selector) {
   const p = await G(sel => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2) * devicePixelRatio, y: (r.top + r.height / 2) * devicePixelRatio }; }, selector);
   if (!p) return false;
-  adb('shell', 'input', 'tap', String(Math.round(p.x)), String(Math.round(p.y)));
+  adb('shell', 'input', 'tap', String(Math.round(p.x)), String(Math.round(p.y + pageTop)));
   return true;
 }
 const alive = () => /^device/.test(tryAdb('get-state'));
@@ -145,6 +146,7 @@ if (url) try {
   const bar = type => { const all = [...win.matchAll(new RegExp('[tT]ype=' + type + '[^\\n]*?[vV]isible=(true|false)', 'g'))].map(m => m[1] === 'true'); return all.length ? all.every(Boolean) : null; };
   const status = bar('statusBars'), nav = bar('navigationBars');
   const strip = long - Math.max(view.w, view.h);
+  if (strip > 4) pageTop = strip;      // the strip kept clear for the cut-out is at the top of an upright phone
   check('the game fills the screen, with the status and navigation bars hidden',
     Math.abs(Math.min(view.w, view.h) - short) <= 4 && strip >= -4 && strip <= 0.07 * long && status !== true && nav !== true,
     `screen ${size.join('x')}, page ${view.w}x${view.h}${strip > 4 ? `, ${strip} px kept clear for the camera cut-out` : ''}, status bar ${status === null ? 'not reported' : status ? 'showing' : 'hidden'}, navigation bar ${nav === null ? 'not reported' : nav ? 'showing' : 'hidden'}`);
@@ -167,7 +169,7 @@ if (url) try {
     const s0 = await G(() => window.__ldn.world.player.s);
     await sleep(6000);
     const run = await G(() => ({ s: window.__ldn.world.player.s, state: window.__ldn.state, frames: window.__ldn.renderer.renderer ? window.__ldn.renderer.renderer.info.render.frame : -1 }));
-    check('the rider moves down the street and frames are drawn', run.s > s0 + 5, JSON.stringify({ from: Math.round(s0), ...run, s: Math.round(run.s) }));
+    check('the rider moves down the street and frames are drawn', run.state === 'playing' && run.s > s0 + 5, JSON.stringify({ from: Math.round(s0), ...run, s: Math.round(run.s) }));
     shot('2-riding');
 
     console.log('The Back button');
