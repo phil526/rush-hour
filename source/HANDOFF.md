@@ -4,10 +4,57 @@
 
 Read this first when picking the project up in a new session.
 
-## Where things stand (29 November 2026)
+## Where things stand (30 November 2026)
 
-Version 0.13.0 is built, tested in emulation and published (Claude link and
-GitHub Pages). It answers three requests from Philip on the evening of
+Version 0.14.0 answers two requests from Philip on the evening of
+30 November: (18:13) "Yeah, make the Android test build." and (18:14)
+"Replace the art still marked as temporary, and give me some other name
+suggestions which aren't trademarked or might have an issue."
+
+- **Street art.** The painted ChatGPT sheets are on the street. Pipeline:
+  `tools/art/make_sheet_art.py` (needs Pillow; reads `art/sheets/`, writes
+  `assets/art/`), `src/render/sheetArt.ts`, `Renderer.applyArt()`,
+  `FacadeAtlas.paint()` and `RoadTextures.paint()` in `textures.ts`. See
+  "Added in 0.14.0" in `TECHNICAL_ARCHITECTURE.md`. Pictures of each kind
+  of street: `node scripts/scene.mjs street-highstreet` (and `-lock`,
+  `-terrace`, `-canal`, `-market`, `street-bridge`), best at `1280 720`
+  with `WAIT=240000`. `?noart` shows the old code-drawn street.
+- **Interface art.** `.venv/bin/python tools/blender/make_ui.py` renders the
+  buttons, the power-up pictures and the HOP sign into `assets/ui/` (about a
+  minute and a half). How they are fitted to the page is in the same
+  architecture section; read it before touching `.btn` in `ui.css`.
+- **Terraces have no art sheet.** They are made up from the shop sheet. The
+  request for a proper sheet is in `docs/ART_REQUESTS_PHASE2.md`.
+- **Still temporary:** all sound effects, and the logo (it says RUSH HOUR
+  and waits for the name).
+- **The name.** "Rush Hour" is a registered trade mark for a traffic puzzle
+  game. Philip was given seven other ideas (CHANGELOG, 0.14.0) and has not
+  chosen. The App Store and the trade mark registers were not checked.
+- **Android.** `android/` is a Capacitor 8.6.3 shell. The Android SDK cannot
+  be downloaded in a cloud container (`dl.google.com` is blocked; do not
+  work round it), so GitHub builds and checks the app:
+  `.github/workflows/android.yml`, whose master copy is
+  `tools/android/github-workflow.yml` (the sync step copies it across).
+  Every push that touches `source/` builds an APK, runs
+  `scripts/android-check.mjs` against it in an Android 14 emulator, and
+  force-pushes the APK, screenshots and `results.json` to the branch
+  `android-test-output`. Read a run with
+  `gh api repos/phil526/rush-hour/actions/runs` and
+  `.../actions/jobs/<id>/logs`; fetch the results with
+  `git fetch origin android-test-output`. A build from main that passes also
+  goes on the release `android-test`. The emulator must use
+  `-gpu swangle_indirect`: with `swiftshader_indirect` it died while the
+  game drew. **Nobody has run the app on a real phone yet.** iOS is not
+  started: it needs a Mac and an Apple developer account.
+- **Higgsfield licence.** Its help page says outputs are the user's to use
+  commercially; the full terms and the music model's terms were not
+  readable automatically. Still to be read by a person before selling.
+- The full browser suite for 0.14.0 was run in the cloud: Philip's PC was
+  asked first (his choice of 29 November for long runs) and the request was
+  not answered within a few minutes.
+
+Before that, version 0.13.0 (29 November) was built, tested in emulation and
+published (Claude link and GitHub Pages). It answered three requests from Philip on the evening of
 29 November: (19:37) "This game needs a leaderboard." (card pick, 19:48: "On
 each device for now") and (19:49) "Two other changes. One, when riding past
 the water to splash pedestrians, it doesn't slow you down. And two, regular
@@ -234,7 +281,7 @@ cd /mnt/project-files/ldn-rush      # copy to local disk first; do not run npm o
 npm install
 npm test                            # 38 tests
 npm run build                       # dist/index.html
-npm run e2e                         # 306 browser checks, about 12 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
+npm run e2e                         # 323 browser checks, about 23 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
 ```
 
 To publish: `npm run build`, then

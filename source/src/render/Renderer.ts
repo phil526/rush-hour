@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { CFG } from '../core/config';
 import type { Quality } from '../core/types';
 import type { StreetMaterials } from './RoadView';
-import { makeCoinTexture, makeFacadeAtlas, makeGlowTexture, makeLandmarkTexture, makeLeafTexture, makeRoadTextures, makeSkyTexture, makeSoftShadowTexture, makeUnionFlagTexture, type FacadeAtlas } from './textures';
+import { BACKDROP, makeBackdropTexture, makeCoinTexture, makeFacadeAtlas, makeGlowTexture, makeLandmarkTexture, paintSky, makeLeafTexture, makeRoadTextures, makeSkyTexture, makeSoftShadowTexture, makeUnionFlagTexture, type FacadeAtlas, type RoadTextures } from './textures';
+import type { SheetArt } from './sheetArt';
 
 export interface Materials extends StreetMaterials {
   prop: THREE.MeshStandardMaterial;      // obstacles
@@ -33,6 +34,9 @@ export class Renderer {
   readonly sun: THREE.DirectionalLight;
   private sky: THREE.Mesh;
   private landmarks: THREE.Mesh;
+  private backdrop = false;
+  private roadTextures!: RoadTextures;
+  private skyTexture!: THREE.CanvasTexture;
   private ground: THREE.Mesh;
   private roadStandard: THREE.MeshStandardMaterial;
   private roadSimple: THREE.MeshLambertMaterial;
@@ -68,6 +72,8 @@ export class Renderer {
     const atlas = makeFacadeAtlas();
     const sky = makeSkyTexture();
     const road = makeRoadTextures((CFG.road.halfWidth + CFG.road.pavement) * 2, CFG.road.pavement, CFG.road.laneWidth, CFG.road.chunkLength);
+    this.roadTextures = road;
+    this.skyTexture = sky;
     this.textures = {
       atlas, glow: makeGlowTexture(), glowWhite: makeGlowTexture('rgba(255,246,214,0.95)', 'rgba(255,230,170,0)'),
       leaf: makeLeafTexture(), flag: makeUnionFlagTexture(), coin: makeCoinTexture(),
@@ -141,6 +147,31 @@ export class Renderer {
     this.renderer.setPixelRatio(r);
   }
 
+  /**
+   * Lay the painted art sheets over the code-drawn street (0.14.0): shopfronts, arches, bridge lettering and brick
+   * on the façade atlas, tarmac and paving on the road, the sheet's sky on the dome and its skyline at the far end.
+   * Called once at start-up, before the street is built.
+   */
+  applyArt(art: SheetArt): void {
+    this.textures.atlas.paint(art);
+    this.roadTextures.paint(art);
+    const fog = '#' + FOG_COLOUR.toString(16).padStart(6, '0');
+    const rgb = `rgb(${(FOG_COLOUR >> 16) & 255},${(FOG_COLOUR >> 8) & 255},${FOG_COLOUR & 255})`;
+    paintSky(this.skyTexture, fog);
+    this.skyTexture.mapping = THREE.EquirectangularReflectionMapping;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromEquirectangular(this.skyTexture).texture;
+    pmrem.dispose();
+    this.skyTexture.mapping = THREE.UVMapping;
+    this.landmarks.geometry.dispose();
+    this.landmarks.geometry = new THREE.PlaneGeometry(BACKDROP.height * 3, BACKDROP.height);
+    const m = this.landmarks.material as THREE.MeshBasicMaterial;
+    m.map?.dispose();
+    m.map = makeBackdropTexture(art, rgb);
+    m.needsUpdate = true;
+    this.backdrop = true;
+  }
+
   resize(w: number, h: number): void {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -151,7 +182,8 @@ export class Renderer {
   update(time: number, focus: THREE.Vector3): void {
     const cam = this.camera.position;
     this.sky.position.copy(cam);
-    this.landmarks.position.set(cam.x - 120, 380, cam.z - 2300);
+    if (this.backdrop) this.landmarks.position.set(cam.x, cam.y + BACKDROP.height * (BACKDROP.horizon - 0.5), cam.z - BACKDROP.distance);
+    else this.landmarks.position.set(cam.x - 120, 380, cam.z - 2300);
     this.ground.position.set(cam.x, -1.6, cam.z);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(SUN_DIR, 110);

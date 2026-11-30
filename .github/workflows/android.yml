@@ -1,0 +1,141 @@
+# Rush Hour: Android test build.
+# The master copy of this file is source/tools/android/github-workflow.yml; it runs from .github/workflows/android.yml.
+#
+# On every change to the game it builds the web game, wraps it in the Android app shell (source/android, Capacitor),
+# makes a test APK, installs it on an Android emulator and runs source/scripts/android-check.mjs against the real app.
+# What comes out:
+#   - branch android-test-output: the APK, the emulator screenshots and results.json from the latest run
+#   - on main, when the emulator check passes: the release "android-test", whose APK link never changes
+#       https://github.com/<owner>/<repo>/releases/download/android-test/rush-hour-test.apk
+name: Android test build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['source/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the web game
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Copy the game into the Android app shell
+        run: npx cap sync android
+
+      - name: Build the test APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Collect the APK
+        run: |
+          VERSION=$(jq -r .version package.json)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/android-out/check"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/android-out/rush-hour-test.apk"
+          ls -la "$GITHUB_WORKSPACE/android-out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rush-hour-test-apk
+          path: android-out/rush-hour-test.apk
+
+      - name: Let the emulator use hardware virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check the app in an Android emulator
+        id: check
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          # swangle_indirect: with swiftshader_indirect the emulator itself stopped while the game was drawing (30 Nov 2026)
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          working-directory: source
+          script: node scripts/android-check.mjs ../android-out/rush-hour-test.apk ../android-out/check
+
+      - name: Notes on the runner, for when the emulator stops by itself
+        if: always()
+        run: |
+          free -m || true
+          sudo dmesg | grep -i -E "killed process|out of memory|segfault" | tail -20 || true
+
+      - name: Publish the APK, screenshots and results to the android-test-output branch
+        if: always()
+        working-directory: android-out
+        env:
+          CHECK: ${{ steps.check.outcome }}
+        run: |
+          if [ ! -f rush-hour-test.apk ]; then echo "no APK was built"; exit 0; fi
+          {
+            echo "# Rush Hour ${VERSION}: Android test build"
+            echo
+            echo "Made by the \"Android test build\" workflow from commit ${GITHUB_SHA} (${GITHUB_REF_NAME})."
+            echo "Emulator check: ${CHECK}. See check/results.json and the screenshots in check/."
+            echo
+            echo "This branch holds only the latest run and is overwritten each time."
+          } > README.md
+          git init -q -b android-test-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Rush Hour ${VERSION} Android test build from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-test-output
+
+      - name: Put the APK on the android-test release (main only, after a passing check)
+        if: github.ref == 'refs/heads/main' && steps.check.outcome == 'success'
+        working-directory: android-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Rush Hour ${VERSION}: Android test build"
+          NOTES="A test build of Rush Hour for Android phones and tablets (Android 7 or later). Download rush-hour-test.apk on the phone, open it and allow the install. It is signed with a test key, not a store key, and installs as \"Rush Hour\" beside any store version. Built from ${GITHUB_SHA}."
+          # the release is made afresh each time so that its tag moves to the commit the APK was built from
+          gh release delete android-test --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
+          gh release create android-test rush-hour-test.apk --title "$TITLE" --notes "$NOTES" --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+
+      - name: Fail the run if the emulator check failed
+        if: steps.check.outcome != 'success'
+        run: |
+          echo "The emulator check did not pass; see the step above and android-test-output/check/results.json."
+          exit 1

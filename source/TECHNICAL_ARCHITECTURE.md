@@ -80,7 +80,10 @@ seeds without a knock.
 - Obstacles and vehicles are pooled per type.
 - Leaves and bursts are two point clouds.
 - Textures are painted to canvases at start-up (façade atlas 2048 px, road
-  1024x2048 with a roughness map for the wet look, sky, skyline).
+  1024x2048 with a roughness map for the wet look, sky, skyline). Since
+  0.14.0 the painted art sheets are then laid over those canvases (see
+  "Added in 0.14.0"); the code-drawn pictures are what is left if a sheet
+  cannot be read.
 - Wet road: `MeshStandardMaterial` with a roughness map and a sky environment
   map. On Low it becomes a plain Lambert material.
 - Fog hides the far end of the street (70 m to 265 m).
@@ -153,10 +156,85 @@ the game still runs and Settings says so.
 | Command | What it covers |
 | --- | --- |
 | `npm test` | 51 tests. 8 for the leaderboard's rules (0.13.0, `tests/board.test.ts`). 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
-| `npm run e2e` | 306 browser checks (44 for the leaderboard and 6 for the marked holes in the road, 0.13.0; 50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
-| `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole nine minutes |
+| `npm run e2e` | 323 browser checks (10 for the painted street and the Blender interface pictures, 0.14.0; 7 for the phone's Back button, 0.13.1; 44 for the leaderboard and 6 for the marked holes in the road, 0.13.0; 50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
+| `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole twenty-three minutes |
 | `node scripts/pages.mjs && node scripts/pages-check.mjs` | The GitHub Pages build: 9 checks, served from a `/rush-hour/` sub-folder like the real site. It boots, has a manifest and icons, registers its service worker, and starts a run again with the network off |
 | `E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html` | The same checks on the artifact page under a strict content security policy |
+
+## Added in 0.14.0: painted street art, Blender interface art
+
+**Painted street art.** `tools/art/make_sheet_art.py` cuts the ChatGPT sheets
+into five pictures in `assets/art/` (shops, arches, girder, surfaces,
+skyline) and makes the surface tiles repeat without a seam.
+`src/render/sheetArt.ts` loads them (`loadSheetArt()`, null if any fails).
+`GameStateManager.boot()` calls `Renderer.applyArt(art)` after the models
+are loaded and before the street is prewarmed. `applyArt` does four things:
+
+- `FacadeAtlas.paint(art)` (`textures.ts`) draws the sheets into the atlas
+  cells the street already uses: each `shopN` cell becomes a pair of sheet
+  shops, `terrace0/1` a row of houses made from shop upper floors and
+  doors, `girder` the bridge lettering, `brick` and `brickYellow` the
+  sheet's brick. It adds one new cell, `arches`, across the old `arch0` and
+  `arch1`, and sets `atlas.art = true`.
+- `RoadTextures.paint(art)` redraws the road canvas with the tarmac and
+  paving tiles under the same code-drawn lines, kerbs and damp patches.
+- `paintSky()` repaints the sky dome to the sheets' evening colours, and the
+  environment map (reflections on the wet road) is rebuilt from it.
+- The far landmarks plane becomes the skyline sheet (`makeBackdropTexture`,
+  `BACKDROP` gives its distance, height and where its horizon sits).
+
+`RoadView` reads `atlas.art` in two places: the arches kit lays three
+lengths of the `arches` cell at 6.9 m (the code-drawn kit is five 8 m bays
+at 8.6 m), and the bridge's lettered panel is wider. Nothing in `src/world`
+knows about any of this. `?noart` (or `GameOptions.art = false`) skips
+`applyArt`.
+
+**Blender interface art.** `tools/blender/make_ui.py` renders, on a
+transparent background with a soft shadow: the menu plate (yellow, red), the
+round button (yellow, red, orange), the four power-up tokens and the HOP
+sign. They are WebP files in `assets/ui/`, inlined into the page like every
+other asset.
+
+- Menu buttons (`.btn` in `ui.css`): the plate is a `border-image` with
+  `fill`, sliced so that only its middle stretches. `--k` scales the 512 x
+  200 picture to the button's height. The older `.btn` rule sets `border`
+  with `!important`, which also resets `border-image`, so the new
+  declarations carry `!important` too. The plate picture leans by itself, so
+  the button is no longer skewed (a skewed, sliced picture shows hairlines);
+  its children are.
+- Round buttons (`.tbtn`, `.pause-btn`): the picture is on a pseudo-element
+  that overhangs the button, so the shadow is not clipped.
+- Power-up pictures: `powerUpIconUrl()` in `extras.ts` returns the render.
+- The sign: `makeHazardSignTexture()` starts as the code-drawn sign and
+  swaps in the render when it has loaded (`texture.userData.art`).
+
+**Shout bubbles near the camera.** `poseDriver()` multiplies the bubble by
+`smooth(3, 13, gap)`: full size while the vehicle is 13 m or more ahead of
+the rider, gone at 3 m.
+
+## Added in 0.13.1: the Android app shell
+
+`android/` is a Capacitor 8.6.3 project (`capacitor.config.json` at the
+root; web code in `dist/`, copied in by `npx cap sync android`).
+`MainActivity.java` keeps the screen on, hides the system bars, draws under
+a camera cut-out, and passes the Back button to `window.rushHourBack()`
+(`GameStateManager.back()`): true means the game dealt with it, false sends
+the app to the background. `ui.css` reads the safe area from
+`--safe-area-inset-*` (set by Capacitor on WebView 140 and later) and falls
+back to `env()`. A WebView older than 140 cannot pass the cut-out to the
+page, so there Capacitor keeps the whole page below it.
+
+The Android SDK cannot be downloaded in the cloud container this was
+written in, so the build and its check run on GitHub
+(`.github/workflows/android.yml`; master copy
+`tools/android/github-workflow.yml`): build, `gradlew assembleDebug`, start
+an Android 14 emulator (`default` image, `-gpu swangle_indirect`), run
+`scripts/android-check.mjs`, push the APK, screenshots and `results.json` to
+the branch `android-test-output`, and on main put the APK on the release
+`android-test`. The check talks to the game through the WebView's debugging
+socket. A debug build accepts `--es rushHourQuery "test&seed=5"` on its
+start intent, which opens the page with those switches; a release build
+ignores it.
 
 ## Added in 0.13.0: leaderboard, marked holes
 

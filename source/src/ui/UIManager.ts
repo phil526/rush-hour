@@ -174,7 +174,7 @@ export class UIManager {
           <button class="btn" data-a="board">${ICON.cup}<span>Leaderboard</span></button>
           <div class="btn-row"><button class="btn" data-a="how">${ICON.book}<span>How to play</span></button><button class="btn" data-a="settings">${ICON.gear}<span>Settings</span></button></div>
           <div class="xbox-tip hidden"><b>Xbox:</b> hold the Menu button <i>☰</i> and choose <b>Use game controls</b> to play with the controller. Hold the View button <i>⧉</i> for full screen.</div>
-          <div class="note">Prototype ${VERSION} · Camden test street<br>Temporary placeholder art and sound</div>
+          <div class="note">Prototype ${VERSION} · Camden test street<br>Sound effects are still temporary</div>
         </div>
       </div>`);
     this.root.appendChild(this.menu);

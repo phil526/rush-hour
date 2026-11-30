@@ -45,6 +45,11 @@ const SCENES = {
   hazards: { setup: w => {}, when: w => { if (w.player.s > 150 && !w.__r && w.player.grounded) { w.__r = w.player.s; w.collisions.test = () => null; w.obstacles.place('pothole', w.__r + 24, 0); w.obstacles.place('puddle', w.__r + 24, 1); w.obstacles.place('manhole', w.__r + 24, 2); w.obstacles.place('drain', w.__r + 33, 1); } return w.__r && w.player.s > w.__r + 12; } },
   hazardsFar: { setup: w => {}, when: w => { if (w.player.s > 150 && !w.__r && w.player.grounded) { w.__r = w.player.s; w.collisions.test = () => null; w.obstacles.place('pothole', w.__r + 44, 0); w.obstacles.place('puddle', w.__r + 44, 1); w.obstacles.place('manhole', w.__r + 44, 2); w.obstacles.place('drain', w.__r + 56, 1); } return w.__r && w.player.s > w.__r + 12; } },
   smash: { setup: w => {}, when: w => { if (w.player.s > 200 && !w.__r) { w.__r = 1; w.powerups.activate('rush'); w.obstacles.place('skip', w.player.s + 20, w.player.lane); w.__n = w.score.smashes; } return w.__r && w.score.smashes > w.__n; } },
+  // one for each kind of street (and the railway bridge), for looking over the street art
+  ...Object.fromEntries(['highstreet', 'lock', 'terrace', 'canal', 'market'].map(t => ['street-' + t, {
+    setup: new Function('w', `const step = w.step.bind(w); w.step = (dt, i) => { w.road.theme = '${t}'; w.road.themeLeft = 9; step(dt, i); if (w.path.chunkAt(w.player.s + 4).theme !== '${t}') { step(dt, i); step(dt, i); step(dt, i); } };`),
+    when: new Function('w', `const c = w.path.chunkAt(w.player.s + 4), d = w.path.chunkAt(w.player.s + 60); return w.player.s > 40 && c.theme === '${t}' && d.theme === '${t}' && w.player.s - c.s0 > 6;`) }])),
+  'street-bridge': { setup: w => {}, when: w => { const c = w.path.chunkAt(w.player.s + 26); return c.feature === 'bridge' && w.player.s + 26 - c.s0 > 18; } },
 };
 const sc = SCENES[scene];
 if (!sc) { console.error('scenes: ' + Object.keys(SCENES).join(', ')); process.exit(1); }

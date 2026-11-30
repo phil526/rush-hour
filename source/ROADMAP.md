@@ -1,6 +1,6 @@
 # Rush Hour: roadmap
 
-Status as of version 0.13.0 (29 November 2026). The game was renamed Rush Hour
+Status as of version 0.14.0 (30 November 2026). The game was renamed Rush Hour
 in version 0.2.0.
 Done = built and covered by a test. Part = built in a simple form. Not started
 = nothing in the game.
@@ -45,7 +45,7 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Character animations | Part: the 3D rider is posed by IK for every move, including (0.7.0) brake skids with a foot down, landing skids, flips, the superman and the last-life slide; no authored clips yet |
 | Replace placeholder vehicles | Done in a first pass (0.6.0): bus, taxi, van and hatchback are Blender models built by script from ChatGPT sheets. Not yet approved; wheels do not turn |
 | Replace placeholder people, street furniture and obstacles | Done in a first pass (0.6.0): eight pedestrians, three trees, eleven pieces of street furniture, twelve obstacles, coin and four power-up tokens. Drivers are still code-made |
-| Modular London architecture | Not started. ChatGPT sheets for the shopfronts, the bridge and arches, the road and the skyline exist (0.6.0) |
+| Modular London architecture | Part (0.14.0): the painted sheets for the shopfronts, the arches, the bridge, the road and the skyline are on the street, on flat fronts built in code. Modelled buildings are not started; terraces have no sheet |
 | Lighting, reflections, shadows, effects | Part: sun, sky reflections on wet road, shadows on High, leaves, splashes |
 | Match the approved concept artwork | Part: layout, palette, HUD and street dressing follow it; models do not |
 | Asset pipeline | Done: ChatGPT sheet to Blender script to GLB to game, used for sixteen files (0.6.0) |
@@ -73,6 +73,15 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Bug fixing | Ongoing |
 | Deployment | Claude artifact and GitHub Pages published |
 | Xbox (Edge browser), controller, television | Part (0.12.0): controller play and menus, television layout, loading message. Not tried on a real console |
+
+## Done in 0.14.0: "Temporary art replaced; an Android test build"
+
+Philip asked for the art still marked temporary to be replaced, for an
+Android test build, and for other names. The painted sheets are on the
+street and Blender renders are in the interface; what is left temporary is
+the sound effects and the logo, which waits for a name. GitHub builds a test
+APK on every change and checks it in an emulator. Seven name ideas were
+given; none is chosen.
 
 ## Done in 0.13.0: "Leaderboard; no slow-down at the splash; marked holes"
 

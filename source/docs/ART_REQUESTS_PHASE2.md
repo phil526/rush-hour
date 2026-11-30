@@ -8,6 +8,12 @@ that replaces it, in the order that makes the biggest difference soonest.
 
 ## Where this stands (28 November 2026, version 0.6.0)
 
+**Update, 30 November 2026 (version 0.14.0):** the sheets that were waiting
+are now in the game as painted pictures on the street: 9 (road surfaces), 10
+(shopfronts), 12 (bridge and arches) and 17 (skyline). The HOP sign of
+request 20 was made in Blender instead. One new request was added: 21,
+terraced house fronts.
+
 Philip asked for the assets to be made in ChatGPT and built in Blender.
 Thirteen sheets were made in the chat "Endless Runner Games" with shortened,
 single-paragraph versions of the prompts below (the exact words are in that
@@ -578,6 +584,12 @@ marks the pothole, the missing manhole cover and the open drain with warning
 stripes and a floating HOP sign, both drawn in code as a stopgap. This sheet
 would replace them with proper artwork.
 
+Since 0.14.0 (30 November 2026) item 1 is done another way: the HOP sign is a
+Blender model rendered by `tools/blender/make_ui.py`
+(`assets/ui/ldn_ui_sign_hop.webp`). The stripes stay painted in code, as road
+markings. Items 2 and 3, a pothole that is not full of water, are still worth
+a sheet.
+
 **ChatGPT prompt**
 
 > Create a game asset sheet of four items for my mobile game Rush Hour, in the style of the attached concept art. Arrange them in one row with clear space between them, on a plain light grey background:
@@ -598,6 +610,25 @@ sheet B, and `LDN_FX_HazardSign`)
 - Sign: cut out of the sheet as `ldn_ui_hazard_hop.png`, 256 x 320 with a
   transparent background, for the sprite the game already floats over each
   hole.
+
+---
+
+## 21. Terraced house fronts
+
+Added 30 November 2026 (version 0.14.0). The painted sheets went onto the
+street in 0.14.0, and there is none for the terraced streets and the canal
+side: those houses are made up from the shop sheet (its upper floors over
+its own front doors). A sheet of their own would look better.
+
+**ChatGPT prompt**
+
+> Create a sheet of four London terraced house fronts for my mobile game Rush Hour, in exactly the painted style of the attached shopfront sheet. Show them side by side as flat, straight-on orthographic front elevations at the same scale, joined in one terrace with no gaps, on a plain light grey background. Each house is three storeys with a low parapet: a front door with a fanlight and two or three steps, a sash window beside it, and two floors of two sash windows above with white stone lintels. 1. Yellow London stock brick with a red door. 2. Red brick with a navy door. 3. White painted stucco with a teal door and black railings. 4. Dark brown brick with a yellow door and a window box of flowers. Warm evening light, glowing windows, saturated colours, no people, no cars, no text, no house numbers, no logos. Wide landscape image, high resolution.
+
+**How it goes into the game.** Saved as
+`art/sheets/rushhour_sheet_27_terraces.jpg`, cut into four fronts by
+`tools/art/make_sheet_art.py` (a new `ldn_art_terraces.jpg`), and drawn into
+the `terrace0` and `terrace1` cells by `FacadeAtlas.paint()` in place of the
+made-up houses. No Blender work.
 
 ---
 
