@@ -122,7 +122,8 @@ check(`it carries the game's version (${want}-test)`, versionName === want + '-t
 tryAdb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
 tryAdb('shell', 'wm', 'dismiss-keyguard');
 const t0 = Date.now();
-start();
+// CHECK_FIRST_QUERY=quality=low makes even the first start use the game's switches (for trying out emulator set-ups)
+start(process.env.CHECK_FIRST_QUERY || '');
 let url = '';
 try { url = await connect(120000); } catch (e) { check('the game page opens inside the app', false, e.message); }
 if (url) try {

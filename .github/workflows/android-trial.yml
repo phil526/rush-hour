@@ -1,0 +1,89 @@
+# Temporary: tries the Android emulator check under several emulator set-ups at once, to find one that stays up
+# while the game draws. It publishes nothing. To be deleted once android.yml uses the set-up that works.
+name: Android emulator trial
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/android-trial.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: |
+          npm ci
+          npm run build
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-apk
+          path: source/android/app/build/outputs/apk/debug/app-debug.apk
+
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: a34-novulkan, api: 34, target: default, gpu: '-gpu swiftshader_indirect -feature -Vulkan', query: '' }
+          - { name: a34-swangle, api: 34, target: default, gpu: '-gpu swangle_indirect', query: '' }
+          - { name: a34-low, api: 34, target: default, gpu: '-gpu swiftshader_indirect', query: 'quality=low' }
+          - { name: a33, api: 33, target: google_apis, gpu: '-gpu swiftshader_indirect', query: '' }
+          - { name: a35, api: 35, target: google_apis, gpu: '-gpu swiftshader_indirect', query: '' }
+          - { name: a36, api: 36, target: google_apis, gpu: '-gpu swiftshader_indirect', query: '' }
+    name: try ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-apk
+          path: apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        env:
+          CHECK_FIRST_QUERY: ${{ matrix.query }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none
+          working-directory: source
+          script: node scripts/android-check.mjs ../apk/app-debug.apk ../trial-out
+      - if: always()
+        run: |
+          cat trial-out/results.json 2>/dev/null | head -c 6000 || true
+          echo; ls -la /tmp/android-runner 2>/dev/null || true
+          sudo dmesg | tail -25 || true
