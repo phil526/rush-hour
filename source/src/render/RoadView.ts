@@ -296,21 +296,25 @@ export class RoadView {
         if (rng.chance(0.6)) this.planter(lay, s0 + 3, side * (FRONT - 0.3));
       }
     } else if (kit === 'arches') {
-      for (let i = 0; i < 5; i++) {
+      // With the painted arches (sheet 12) the viaduct is three lengths of three arches each, and a little lower,
+      // which is the shape they were painted in; the code-drawn arches are five 8 m bays.
+      const painted = lay.atlas.art, top = painted ? 6.9 : 8.6, up = top - 8.6;
+      if (painted) for (let i = 0; i < 3; i++) this.building(lay, (i * L) / 3, ((i + 1) * L) / 3, side, 11, top, 'arches', 0xffffff, 'brickYellow');
+      else for (let i = 0; i < 5; i++) {
         const s0 = i * 8, s1 = s0 + 8;
         const cell = rng.chance(0.3) ? 'arch1' : rng.chance(0.2) ? 'mural' : 'arch0';
         this.building(lay, s0, s1, side, 11, 8.6, cell, 0xffffff, 'brick');
       }
       // parapet, overhead line masts and a parked train on the viaduct
-      lay.color.tube(lay.P(0, side * (FRONT + 0.3), 9.1), lay.P(L, side * (FRONT + 0.3), 9.1), 0.05, 0x3a3e46, 5);
-      for (let s = 2; s < L; s += 4) lay.cyl(0.04, 0.04, 0.55, s, side * (FRONT + 0.3), 8.85, 0x3a3e46, 5);
-      for (let s = 6; s < L; s += 14) { lay.cyl(0.09, 0.09, 4.2, s, side * (FRONT + 1.2), 10.7, 0x596270, 6); lay.box(0.1, 0.1, 3.2, s, side * (FRONT + 2.6), 12.6, 0x596270, Math.PI / 2); }
+      lay.color.tube(lay.P(0, side * (FRONT + 0.3), 9.1 + up), lay.P(L, side * (FRONT + 0.3), 9.1 + up), 0.05, 0x3a3e46, 5);
+      for (let s = 2; s < L; s += 4) lay.cyl(0.04, 0.04, 0.55, s, side * (FRONT + 0.3), 8.85 + up, 0x3a3e46, 5);
+      for (let s = 6; s < L; s += 14) { lay.cyl(0.09, 0.09, 4.2, s, side * (FRONT + 1.2), 10.7 + up, 0x596270, 6); lay.box(0.1, 0.1, 3.2, s, side * (FRONT + 2.6), 12.6 + up, 0x596270, Math.PI / 2); }
       if (variant === 0) {
         for (const s of [11, 29]) {
-          lay.box(2.7, 2.6, 17.2, s, side * (FRONT + 3.2), 10.2, 0xf2f2ee);
-          lay.box(2.74, 0.7, 17.2, s, side * (FRONT + 3.2), 9.25, 0x1f3a8c);
-          lay.box(2.76, 0.9, 15.6, s, side * (FRONT + 3.2), 10.5, 0x22303f);
-          for (const d of [-5.6, 0, 5.6]) lay.box(2.78, 2.0, 1.3, s + d, side * (FRONT + 3.2), 10.0, 0xf28a1b);
+          lay.box(2.7, 2.6, 17.2, s, side * (FRONT + 3.2), 10.2 + up, 0xf2f2ee);
+          lay.box(2.74, 0.7, 17.2, s, side * (FRONT + 3.2), 9.25 + up, 0x1f3a8c);
+          lay.box(2.76, 0.9, 15.6, s, side * (FRONT + 3.2), 10.5 + up, 0x22303f);
+          for (const d of [-5.6, 0, 5.6]) lay.box(2.78, 2.0, 1.3, s + d, side * (FRONT + 3.2), 10.0 + up, 0xf28a1b);
         }
       }
     } else if (kit === 'canal') {
@@ -543,12 +547,14 @@ export class RoadView {
     for (const z of [hz, -hz]) {
       const flip = z > 0 ? 1 : -1;
       const q = (x0: number, x1: number, rect: UvRect) => a.quad([x0 * flip, y0, z], [x1 * flip, y0, z], [x1 * flip, y1, z], [x0 * flip, y1, z], 0xffffff, rect);
-      q(-span, -2.9, plain); q(-2.9, 2.9, girder); q(2.9, span, plain);
+      // the painted lettering (sheet 12) is a longer panel than the code-drawn one
+      const half = at.art ? 4.1 : 2.9;
+      q(-span, -half, plain); q(-half, half, girder); q(half, span, plain);
     }
     c.box(span * 2, 0.5, hz * 2, 0, y0 + 0.1, 0, 0x1b2a33);
     for (let x = -span + 1; x < span; x += 2.2) c.box(0.25, 0.3, hz * 2, x, y0 - 0.1, 0, 0x143a50);
     // brick abutments standing on the pavements
-    const brick = at.rect('brick');
+    const brick = at.rect(at.art ? 'brickYellow' : 'brick');
     for (const sx of [-1, 1]) {
       const x0 = sx * (HALF + 1.5), x1 = sx * (FRONT + 0.6);
       for (const z of [hz, -hz]) a.quad([x0, 0, z], [x1, 0, z], [x1, y0, z], [x0, y0, z], 0xffffff, brick);

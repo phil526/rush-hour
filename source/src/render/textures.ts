@@ -1,11 +1,14 @@
-// Procedural canvas textures for the TEMPORARY placeholder art: building
-// façade atlas, wet road surface, sky, landmarks, coins and small sprites.
-// All of these are stand-ins for textures authored in Blender / painted from
-// the approved concept art (see ART_DIRECTION.md and ASSET_MANIFEST.md).
+// The street's textures: building façade atlas, wet road surface, sky,
+// landmarks, coins and small sprites. Each is first drawn in code, so the game
+// can start at once and still works if a picture is missing. Since 0.14.0 the
+// painted art sheets (sheetArt.ts) are then laid over the code-drawn façades,
+// road, sky and skyline: the `paint(art)` methods below. What is still only
+// drawn in code is listed in ASSET_MANIFEST.md.
 
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { UvRect } from './geo';
+import { SHOP_EDGES, SURFACE, type SheetArt } from './sheetArt';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -55,6 +58,18 @@ export interface FacadeAtlas {
   texture: THREE.CanvasTexture;
   rect(name: string): UvRect;
   names: string[];
+  /** True once the painted sheets are on it: the street is then laid out to suit them (RoadView). */
+  art: boolean;
+  /** Lay the painted shopfronts, arches, bridge lettering and brick over the code-drawn cells. */
+  paint(art: SheetArt): void;
+}
+
+/** One of the five surface tiles of sheet 09, repeated over a rectangle; each repeat is `tw` x `th` pixels. */
+function tile(ctx: Ctx, art: SheetArt, which: number, x: number, y: number, w: number, h: number, tw: number, th: number): void {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  for (let yy = y; yy < y + h; yy += th) for (let xx = x; xx < x + w; xx += tw) ctx.drawImage(art.surfaces, which * 256, 0, 256, 256, xx, yy, tw + 0.5, th + 0.5);
+  ctx.restore();
 }
 
 function bricks(ctx: Ctx, x: number, y: number, w: number, h: number, base: string, rng: Rng): void {
@@ -327,33 +342,85 @@ export function makeFacadeAtlas(): FacadeAtlas {
   return {
     texture,
     names: [...cells.keys()],
+    art: false,
     rect(name: string): UvRect {
       const r = cells.get(name) ?? cells.get('white')!;
       const pad = 2;
       return [(r[0] + pad) / ATLAS, 1 - (r[1] + r[3] - pad) / ATLAS, (r[0] + r[2] - pad) / ATLAS, 1 - (r[1] + pad) / ATLAS];
+    },
+    paint(art: SheetArt): void {
+      const E = SHOP_EDGES, SH = art.shops.height;
+      // Each 8 m building is two of the sheet's narrow shopfronts side by side: that keeps their proportions.
+      const pair = (name: string, i: number, j: number) => {
+        const r = cells.get(name)!;
+        [i, j].forEach((shop, k) => ctx.drawImage(art.shops, E[shop], 0, E[shop + 1] - E[shop], SH, r[0] + (k * r[2]) / 2, r[1], r[2] / 2, r[3]));
+      };
+      pair('shop0', 0, 1); pair('shop1', 2, 3); pair('shop2', 4, 5); pair('shop3', 1, 2); pair('shop4', 3, 4); pair('shop5', 5, 0);
+      pair('mural', 3, 0);
+      // Terraced houses, put together from the same sheet: two narrow houses to a cell, each the brick upper floors
+      // of a shop, with its lower row of windows repeated at street level and a front door from another shop.
+      const TOP = 172 / 584, MID = 302 / 584;                     // parapet + first-floor windows, then second floor
+      const house = (name: string, k: number, shop: number, door: number) => {
+        const r = cells.get(name)!, x = r[0] + (k * r[2]) / 2, w = r[2] / 2, sx = E[shop], sw = E[shop + 1] - E[shop];
+        const rows = [[0, TOP], [TOP, MID], [TOP, MID]];
+        const total = rows.reduce((n, [a, b]) => n + (b - a), 0);
+        let y = r[1];
+        for (const [a, b] of rows) {
+          const h = ((b - a) / total) * r[3];
+          ctx.drawImage(art.shops, sx, a * SH, sw, (b - a) * SH, x, y, w, h + 0.5);
+          y += h;
+        }
+        // the door, with its painted surround, over the middle window of the ground floor
+        const D = [[162, 231], [386, 451], [614, 674], [832, 899], [1056, 1118]][door];
+        const dh = (r[3] * (MID - TOP)) / total * 0.94, dw = dh * ((D[1] - D[0]) / (584 - 432));
+        ctx.drawImage(art.shops, D[0], 432, D[1] - D[0], 584 - 432, x + w / 2 - dw / 2, r[1] + r[3] - dh, dw, dh);
+      };
+      house('terrace0', 0, 0, 2); house('terrace0', 1, 3, 0);
+      house('terrace1', 0, 5, 4); house('terrace1', 1, 2, 3);
+      // the railway arches take the two arch cells together (three arches, twice as wide as they are high)
+      const a0 = cells.get('arch0')!;
+      ctx.drawImage(art.arches, a0[0], a0[1], a0[2] * 2, a0[3]);
+      cells.set('arches', [a0[0], a0[1], a0[2] * 2, a0[3]]);
+      // the bridge girder and its lettering
+      const g = cells.get('girder')!;
+      ctx.drawImage(art.girder, g[0], g[1], g[2], g[3]);
+      // brick for the sides of buildings and the bridge's piers
+      const b = cells.get('brick')!, by = cells.get('brickYellow')!;
+      tile(ctx, art, SURFACE.brickRed, b[0] - 8, b[1] - 8, b[2] + 16, b[3] + 16, 128, 100);
+      tile(ctx, art, SURFACE.brickYellow, by[0] - 8, by[1] - 8, by[2] + 16, by[3] + 16, 125, 108);
+      this.art = true;
+      texture.needsUpdate = true;
     },
   };
 }
 
 // --------------------------------------------------------------------- road
 
-export interface RoadTextures { map: THREE.CanvasTexture; roughness: THREE.CanvasTexture; }
+export interface RoadTextures {
+  map: THREE.CanvasTexture; roughness: THREE.CanvasTexture;
+  /** Redraw the street on the painted tarmac and paving of sheet 09 (the lines and puddles stay as they are). */
+  paint(art: SheetArt): void;
+}
 
 /** One 40 m length of street: pavements, kerbs, double red lines, lane dashes, puddles. */
 export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth: number, length: number): RoadTextures {
   const W = 1024, H = 2048;
   const [c, ctx] = canvas(W, H);
   const [rc, rctx] = canvas(W / 2, H / 2);
-  const rng = new Rng(77);
   const px = W / totalWidth, py = H / length;   // pixels per metre
   const kerbL = pavement * px, kerbR = W - pavement * px;
   const grey = (v: number) => { const n = Math.round(v * 255); return `rgb(${n},${n},${n})`; };
   const R = (fn: (g: Ctx) => void) => { rctx.save(); rctx.scale(0.5, 0.5); fn(rctx); rctx.restore(); };
 
-  // asphalt
+  const draw = (art: SheetArt | null): void => {
+  const rng = new Rng(77);
+  // asphalt: the painted tarmac of sheet 09, or flat grey with a speckle
   ctx.fillStyle = '#33363d'; ctx.fillRect(0, 0, W, H);
   R(g => { g.fillStyle = grey(0.4); g.fillRect(0, 0, W, H); });
-  for (let i = 0; i < 26000; i++) {
+  if (art) {
+    tile(ctx, art, SURFACE.tarmac, 0, 0, W, H, 2.2 * px, (H / Math.round(length / 2.2)));
+    ctx.fillStyle = 'rgba(20,22,30,0.18)'; ctx.fillRect(0, 0, W, H);
+  } else for (let i = 0; i < 26000; i++) {
     const v = rng.next();
     ctx.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.1)';
     ctx.fillRect(rng.next() * W, rng.next() * H, 1 + rng.next() * 2.5, 1 + rng.next() * 2.5);
@@ -424,6 +491,25 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
   for (const [x0, x1] of [[0, kerbL], [kerbR, W]]) {
     ctx.fillStyle = '#8f8a80'; ctx.fillRect(x0, 0, x1 - x0, H);
     R(g => { g.fillStyle = grey(0.62); g.fillRect(x0, 0, x1 - x0, H); });
+    if (art) {
+      // the painted paving slabs of sheet 09, with a few damp patches that shine
+      tile(ctx, art, SURFACE.paving, x0, 0, x1 - x0, H, 2.4 * px, H / Math.round(length / 2.4));
+      ctx.fillStyle = 'rgba(60,62,70,0.16)'; ctx.fillRect(x0, 0, x1 - x0, H);
+      for (let i = 0; i < 16; i++) {
+        const cx = x0 + rng.next() * (x1 - x0), cy = rng.next() * H, rx = 30 + rng.next() * 60, ry = 50 + rng.next() * 120;
+        for (const [target, rough] of [[ctx, false], [rctx, true]] as [Ctx, boolean][]) {
+          target.save();
+          target.beginPath(); target.rect(rough ? x0 / 2 : x0, 0, rough ? (x1 - x0) / 2 : x1 - x0, H); target.clip();
+          if (rough) target.scale(0.5, 0.5);
+          const g = target.createRadialGradient(cx, cy, 2, cx, cy, Math.max(rx, ry));
+          if (rough) { g.addColorStop(0, 'rgba(40,40,40,0.9)'); g.addColorStop(1, 'rgba(40,40,40,0)'); }
+          else { g.addColorStop(0, 'rgba(40,50,70,0.3)'); g.addColorStop(1, 'rgba(40,50,70,0)'); }
+          target.fillStyle = g; target.beginPath(); target.ellipse(cx, cy, rx, ry, 0, 0, 7); target.fill();
+          target.restore();
+        }
+      }
+      continue;
+    }
     let col = 0;
     for (let x = x0; x < x1; x += slabW, col++) {
       for (let y = -(col % 2) * slabH * 0.5; y < H; y += slabH) {
@@ -447,7 +533,10 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
     R(g => { g.fillStyle = grey(0.45); g.fillRect(x, 0, kerbW, H); });
   }
 
-  return { map: finish(c, { repeat: true, aniso: 8 }), roughness: finish(rc, { srgb: false, repeat: true, aniso: 4 }) };
+  };
+  draw(null);
+  const map = finish(c, { repeat: true, aniso: 8 }), roughness = finish(rc, { srgb: false, repeat: true, aniso: 4 });
+  return { map, roughness, paint(art: SheetArt): void { draw(art); map.needsUpdate = true; roughness.needsUpdate = true; } };
 }
 
 // ---------------------------------------------------------------------- sky
@@ -492,7 +581,71 @@ export function makeSkyTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** Billboard of Westminster landmarks for the far end of the street (hazy, stylised). */
+/** The sky of sheet 17 from the top of the picture down to its horizon, as [how far down the picture, colour]. */
+const SHEET_SKY: [number, number, number, number][] = [
+  [0, 0x5b, 0xa2, 0xfa], [0.09, 0x66, 0xa7, 0xfc], [0.18, 0x71, 0xac, 0xfd], [0.27, 0x7f, 0xb2, 0xe9], [0.36, 0x96, 0xb7, 0xe6],
+  [0.45, 0xbb, 0xbb, 0xde], [0.495, 0xd5, 0xbc, 0xd6], [0.54, 0xec, 0xbe, 0xc2], [0.585, 0xf9, 0xc0, 0xaa], [0.66, 0xf6, 0xc6, 0xae],
+];
+/**
+ * How the skyline picture hangs at the end of the street: a flat backdrop `distance` away, `height` tall and three
+ * times as wide, with the game's horizon `horizon` of the way down it (the foot of the picture's rooftops).
+ */
+export const BACKDROP = { distance: 2300, height: 1500, horizon: 0.87 };
+
+/** Repaint the sky dome in the colours of sheet 17, so that the skyline backdrop melts into it. */
+export function paintSky(sky: THREE.CanvasTexture, fog: string): void {
+  const c = sky.image as HTMLCanvasElement, ctx = c.getContext('2d')!, W = c.width, H = c.height;
+  const at = (v: number): string => {
+    const S = SHEET_SKY;
+    let i = 0;
+    while (i < S.length - 2 && v > S[i + 1][0]) i++;
+    const t = Math.max(0, Math.min(1, (v - S[i][0]) / (S[i + 1][0] - S[i][0])));
+    const m = (k: number) => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * t);
+    return `rgb(${m(1)},${m(2)},${m(3)})`;
+  };
+  // each row of the dome is one angle above the horizon: give it the colour the backdrop has at that angle
+  for (let y = 0; y < H / 2; y++) {
+    const elevation = (0.5 - y / H) * Math.PI;
+    const v = BACKDROP.horizon - (Math.tan(Math.min(elevation, 1.45)) * BACKDROP.distance) / BACKDROP.height;
+    ctx.fillStyle = at(Math.max(0, v)); ctx.fillRect(0, y, W, 1);
+  }
+  ctx.fillStyle = fog; ctx.fillRect(0, H / 2, W, H / 2);
+  // a few warm evening clouds high up, all the way round
+  const rng = new Rng(404);
+  for (let i = 0; i < 26; i++) {
+    const cx = rng.next() * W, cy = H * (0.2 + rng.next() * 0.2), s = 26 + rng.next() * 50;
+    for (let k = 0; k < 8; k++) {
+      const ox = (rng.next() - 0.5) * s * 4, oy = (rng.next() - 0.5) * s * 0.6, r = s * (0.5 + rng.next() * 0.7);
+      const cg = ctx.createRadialGradient(cx + ox, cy + oy - r * 0.2, 0, cx + ox, cy + oy, r);
+      cg.addColorStop(0, 'rgba(255,236,214,0.8)'); cg.addColorStop(0.6, 'rgba(248,196,206,0.45)'); cg.addColorStop(1, 'rgba(240,180,210,0)');
+      ctx.fillStyle = cg;
+      for (const wrap of [-W, 0, W]) { ctx.beginPath(); ctx.arc(cx + ox + wrap, cy + oy, r, 0, 7); ctx.fill(); }
+    }
+  }
+  sky.needsUpdate = true;
+}
+
+/** The skyline backdrop: sheet 17, fading out into the sky dome at the top and sides and into the haze at the foot. */
+export function makeBackdropTexture(art: SheetArt, fog: string): THREE.CanvasTexture {
+  const W = art.skyline.width, H = art.skyline.height;
+  const [c, ctx] = canvas(W, H);
+  ctx.drawImage(art.skyline, 0, 0);
+  // the mist the picture's rooftops stand in becomes the game's own haze
+  const mist = ctx.createLinearGradient(0, H * 0.8, 0, H * 0.93);
+  mist.addColorStop(0, fog.replace('rgb(', 'rgba(').replace(')', ',0)')); mist.addColorStop(1, fog.replace('rgb(', 'rgba(').replace(')', ',1)'));
+  ctx.fillStyle = mist; ctx.fillRect(0, H * 0.8, W, H * 0.2);
+  ctx.globalCompositeOperation = 'destination-in';
+  const top = ctx.createLinearGradient(0, 0, 0, H * 0.3);
+  top.addColorStop(0, 'rgba(0,0,0,0)'); top.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = top; ctx.fillRect(0, 0, W, H);
+  const sides = ctx.createLinearGradient(0, 0, W, 0);
+  sides.addColorStop(0, 'rgba(0,0,0,0)'); sides.addColorStop(0.05, 'rgba(0,0,0,1)'); sides.addColorStop(0.95, 'rgba(0,0,0,1)'); sides.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sides; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  return finish(c, { aniso: 4 });
+}
+
+/** Billboard of Westminster landmarks for the far end of the street (hazy, stylised). The code-drawn stand-in for the backdrop. */
 export function makeLandmarkTexture(): THREE.CanvasTexture {
   const W = 1024, H = 1024;
   const [c, ctx] = canvas(W, H);

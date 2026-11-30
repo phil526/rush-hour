@@ -1,5 +1,6 @@
 package io.github.phil526.rushhour;
 
+import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -27,6 +28,15 @@ public class MainActivity extends BridgeActivity {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
+        }
+
+        // Test builds only: scripts/android-check.mjs starts the app with `--es rushHourQuery "test&seed=5"` so
+        // that the game page opens with its test switches (see src/main.ts). A store build ignores it.
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent() != null) {
+            String query = getIntent().getStringExtra("rushHourQuery");
+            if (query != null && query.matches("[A-Za-z0-9=&_-]{1,80}") && bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().loadUrl("https://localhost/?" + query);
+            }
         }
 
         // Back: the game pauses a run, closes a panel or leaves a screen (window.rushHourBack in src/main.ts).

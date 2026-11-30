@@ -81,7 +81,12 @@ async function G(fn, arg) {
 async function waitFor(fn, timeout, arg) {
   const until = Date.now() + timeout;
   let v;
-  while (Date.now() < until) { try { v = await G(fn, arg); if (v) return v; } catch { /* page is between loads */ } await sleep(1000); }
+  let n = 0;
+  while (Date.now() < until) {
+    try { v = await G(fn, arg); if (v) return v; } catch { /* page is between loads */ }
+    if (++n % 10 === 0 && !alive()) throw new Error('the emulator or phone stopped answering');
+    await sleep(1000);
+  }
   return v || false;
 }
 /** A real finger tap on the middle of an element. */
@@ -91,10 +96,19 @@ async function tap(selector) {
   adb('shell', 'input', 'tap', String(Math.round(p.x)), String(Math.round(p.y)));
   return true;
 }
+const alive = () => /^device/.test(tryAdb('get-state'));
+const focus = () => (tryAdb('shell', 'dumpsys', 'window').match(/mCurrentFocus=[^\n]*/) || [''])[0].trim();
+/** Start the app. With a query (test builds only, see MainActivity.java) the game page opens as https://localhost/?<query>. */
+const start = query => adb('shell', 'am', 'start', '-n', ACTIVITY, ...(query ? ['--es', 'rushHourQuery', `'${query}'`] : []));
 const front = () => /rushhour/.test(tryAdb('shell', 'dumpsys', 'activity', 'activities').split('\n').filter(l => /topResumedActivity|mResumedActivity|ResumedActivity:/.test(l)).join('\n'));
 
 // --- the checks -----------------------------------------------------------------------------------------------
-console.log('Android test build on ' + tryAdb('shell', 'getprop', 'ro.product.model') + ', Android ' + tryAdb('shell', 'getprop', 'ro.build.version.release'));
+const device = tryAdb('shell', 'getprop', 'ro.product.model'), android = tryAdb('shell', 'getprop', 'ro.build.version.release');
+console.log('Android test build on ' + device + ', Android ' + android);
+// a fresh emulator puts its own notices over a full-screen app ("Viewing full screen", "... isn't responding"):
+// they would swallow the taps below, so switch them off. A phone that has been used shows neither.
+tryAdb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+tryAdb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
 const webview = (tryAdb('shell', 'dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || [''])[0].trim();
 console.log(webview);
 
@@ -108,10 +122,10 @@ check(`it carries the game's version (${want}-test)`, versionName === want + '-t
 tryAdb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
 tryAdb('shell', 'wm', 'dismiss-keyguard');
 const t0 = Date.now();
-adb('shell', 'am', 'start', '-n', ACTIVITY);
+start();
 let url = '';
 try { url = await connect(120000); } catch (e) { check('the game page opens inside the app', false, e.message); }
-if (url) {
+if (url) try {
   check('the game page opens inside the app, from the app itself (no network)', /^https:\/\/localhost\//.test(url), url);
   const home = await waitFor(() => !!document.querySelector('[data-a="play"]')?.offsetParent, 300000);
   const bootSeconds = Math.round((Date.now() - t0) / 1000);
@@ -124,19 +138,29 @@ if (url) {
   const size = (tryAdb('shell', 'wm', 'size').match(/(\d+)x(\d+)/) || []).slice(1).map(Number);
   const view = await G(() => ({ w: Math.round(innerWidth * devicePixelRatio), h: Math.round(innerHeight * devicePixelRatio), dpr: devicePixelRatio, top: getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-top').trim() }));
   const long = Math.max(...size), short = Math.min(...size);
-  check('the game fills the whole screen (no status or navigation bar)', Math.abs(Math.max(view.w, view.h) - long) <= 4 && Math.abs(Math.min(view.w, view.h) - short) <= 4, `screen ${size.join('x')}, page ${view.w}x${view.h}`);
+  // Android's own word on its bars. A WebView older than 140 cannot tell a page where the camera cut-out is, so
+  // there the shell keeps the page clear of it: the page may be shorter than the screen by that strip and no more.
+  const win = tryAdb('shell', 'dumpsys', 'window');
+  const bar = type => { const all = [...win.matchAll(new RegExp('[tT]ype=' + type + '[^\\n]*?[vV]isible=(true|false)', 'g'))].map(m => m[1] === 'true'); return all.length ? all.every(Boolean) : null; };
+  const status = bar('statusBars'), nav = bar('navigationBars');
+  const strip = long - Math.max(view.w, view.h);
+  check('the game fills the screen, with the status and navigation bars hidden',
+    Math.abs(Math.min(view.w, view.h) - short) <= 4 && strip >= -4 && strip <= 0.07 * long && status !== true && nav !== true,
+    `screen ${size.join('x')}, page ${view.w}x${view.h}${strip > 4 ? `, ${strip} px kept clear for the camera cut-out` : ''}, status bar ${status === null ? 'not reported' : status ? 'showing' : 'hidden'}, navigation bar ${nav === null ? 'not reported' : nav ? 'showing' : 'hidden'}`);
   check('the shell tells the page its safe area', view.top !== '', `--safe-area-inset-top: "${view.top}"`);
 
-  console.log('Playing (the same page with its test handle)');
-  await cdp('Page.enable');
-  await cdp('Page.navigate', { url: 'https://localhost/?test&seed=5' });
+  console.log('Playing (the app started again with the game\'s test handle, on the lowest graphics level)');
+  adb('shell', 'am', 'force-stop', PKG);
+  await sleep(2000);
+  start('test&seed=5&quality=low');
+  const testUrl = await connect(120000);
   const ready = await waitFor(() => window.__ldn && window.__ldn.state === 'menu', 300000);
-  check('the test page reaches the home screen', ready);
+  check('the app starts a second time and reaches the home screen', ready, ready ? testUrl : testUrl + ' | ' + await G(() => document.body.innerText.slice(0, 200)).catch(e => e.message));
   if (ready) {
     await sleep(1500);
     const tapped = await tap('[data-a="play"]');
     const playing = tapped && await waitFor(() => window.__ldn.state === 'playing', 30000);
-    check('a finger tap on PLAY starts a run', playing);
+    check('a finger tap on PLAY starts a run', playing, playing ? '' : focus());
     const audio = await waitFor(() => window.__ldn.audio.ctx && window.__ldn.audio.ctx.state === 'running', 15000);
     check('and the sound is switched on by that tap', audio, await G(() => String(window.__ldn.audio.ctx && window.__ldn.audio.ctx.state)));
     const s0 = await G(() => window.__ldn.world.player.s);
@@ -168,7 +192,7 @@ if (url) {
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     await sleep(3000);
     check('Back on the home screen sends the app to the background', !front());
-    adb('shell', 'am', 'start', '-n', ACTIVITY);
+    start();
     await sleep(3000);
     let mark = 0;
     try { await connect(60000); mark = await G(() => window.__androidCheckMark || 0); } catch (e) { mark = e.message; }
@@ -177,16 +201,21 @@ if (url) {
     console.log('Saving');
     adb('shell', 'am', 'force-stop', PKG);
     await sleep(1500);
-    adb('shell', 'am', 'start', '-n', ACTIVITY);
+    start();
     let kept = '';
     try { await connect(120000); kept = await waitFor(() => localStorage.getItem('rush-android-check'), 60000); } catch (e) { kept = e.message; }
     check('what the game saves is still there after the app is closed and opened again', kept === 'kept', String(kept));
     await G(() => localStorage.removeItem('rush-android-check')).catch(() => {});
   }
-  check('no errors from the game while all that happened', jsErrors.length === 0, jsErrors.slice(0, 5).join(' | '));
+  // the shell's own complaint on a WebView too old for it to pass on the safe area is not the game's
+  const ours = jsErrors.filter(e => !/Error injecting safe area CSS/.test(e));
+  check('no errors from the game while all that happened', ours.length === 0, ours.slice(0, 5).join(' | ') + (ours.length < jsErrors.length ? `(${jsErrors.length - ours.length} notes from the app shell about the safe area on this old WebView left out)` : ''));
+} catch (e) {
+  check('the check ran to the end', false, e.message + (alive() ? '' : ' (adb no longer sees the device)'));
+  shot('stopped');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
-fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ passed, failed, device: tryAdb('shell', 'getprop', 'ro.product.model'), android: tryAdb('shell', 'getprop', 'ro.build.version.release'), webview, results }, null, 2));
+fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ passed, failed, device, android, webview, results }, null, 2));
 try { ws && ws.close(); } catch { /* done */ }
 process.exit(failed ? 1 : 0);

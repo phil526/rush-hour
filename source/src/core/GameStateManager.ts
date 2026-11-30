@@ -23,6 +23,7 @@ import { EventBus } from './events';
 import { PerformanceManager } from './PerformanceManager';
 import { clamp, damp, lerp } from './rng';
 import { SaveSystem } from './SaveSystem';
+import { loadSheetArt } from '../render/sheetArt';
 import musicUrl from '../../assets/audio/ldn_music_camden_theme.mp3?url';
 import { EMPTY_INPUT, type GameState, type InputFrame, type Pose, type Quality } from './types';
 
@@ -35,6 +36,7 @@ export interface GameOptions {
   models: boolean | null;
   fps: boolean;
   tv?: boolean;         // the television layout, as on an Xbox
+  art?: boolean;        // false = keep the code-drawn street (`?noart`); otherwise the painted art sheets
 }
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0 };
@@ -147,6 +149,9 @@ export class GameStateManager {
     // the Blender models load first (they are inside the page, so this is quick): the street is built from them
     this.road.kit = name => this.assets.baked('LDN_Kit_Street', name)?.geometry ?? null;
     await this.assets.preload();
+    // the painted art sheets go over the code-drawn street before it is built (`?noart` leaves the code-drawn one)
+    const art = this.opts.art === false ? null : await loadSheetArt();
+    if (art) this.renderer.applyArt(art);
     this.road.prewarm();
     this.world.reset(this.opts.seed ?? 7, 'attract');
     this.entities.rebuild();

@@ -83,14 +83,21 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_6
+          cores: 3
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           working-directory: source
           script: node scripts/android-check.mjs ../android-out/rush-hour-test.apk ../android-out/check
+
+      - name: Notes on the runner, for when the emulator stops by itself
+        if: always()
+        run: |
+          free -m || true
+          sudo dmesg | grep -i -E "killed process|out of memory|segfault" | tail -20 || true
 
       - name: Publish the APK, screenshots and results to the android-test-output branch
         if: always()
