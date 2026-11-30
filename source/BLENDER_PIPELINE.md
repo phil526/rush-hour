@@ -154,6 +154,34 @@ Checked on 28 November 2026 with the `bpy` 5.3 Python module. The scripts
 have **not** been run inside the Blender application itself; they use only
 standard operators, so they should behave the same.
 
+## Pictures for the interface (0.14.0)
+
+Not everything Blender makes for the game is a model in the street.
+`tools/blender/make_ui.py` builds small models and photographs them for the
+page to use as pictures:
+
+```bash
+.venv/bin/python tools/blender/make_ui.py      # about a minute and a half
+```
+
+| Picture (assets/ui/) | Model | Notes |
+| --- | --- | --- |
+| ldn_ui_btn_plate_yellow.webp, _red | A leaning rounded slab on a navy base | 512 x 200. The page stretches it from its middle (`border-image`), so the corners must stay inside the slices given in `ui.css`: change the model's size and those numbers change too |
+| ldn_ui_btn_round_yellow.webp, _red, _orange | A domed cap in a navy bezel; the red one sits flatter (pressed) | 256 x 256, the button fills 80% of the picture |
+| ldn_ui_icon_rush.webp and three more | The pickup tokens from `make_pickups.py`, laid face up | 128 x 128 |
+| ldn_ui_sign_hop.webp | Warning triangle, exclamation mark, HOP plate (Bungee lettering) | 256 x 320 |
+
+One studio serves them all: a soft box above and behind (its reflection is
+the shine across the top), a weak fill, an even sky, a floor that only
+catches the shadow, a transparent background, and a camera looking down from
+15 degrees in front of straight above so the front wall of each button
+shows. Cycles on the processor, 160 to 200 samples. The PNG renders are kept
+in `art/renders/ui/`, with two sheets to look at (`ui_buttons.png`,
+`ui_icons.png`).
+
+The painted street pictures are not Blender work: `tools/art/make_sheet_art.py`
+cuts them from the ChatGPT sheets with Pillow.
+
 ## Rigged character (Phase 3)
 
 Since 0.11.0 the taxi, van and bus drivers are generated models too (posed at their windows by `poseCharacter` in `src/render/extras.ts`). Since 0.10.0 his little sister (the home screen passenger) is a generated model made the same way. Since 0.4.0 the rider is a generated model (Higgsfield, from the character

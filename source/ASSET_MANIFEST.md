@@ -1,9 +1,16 @@
 # Rush Hour: asset manifest
 
-Version 0.13.0 (no asset file changed since 0.11.0; the warning sign and stripes on holes in the road, 0.13.0, are drawn in code and are temporary). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
+Version 0.14.0 (0.14.0 replaced the art that was marked temporary: the painted art sheets went onto the street and Blender renders into the interface; see "What 0.14.0 added"). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
 modeller needs. Statuses:
 
 - **Placeholder**: built in code, temporary, to be replaced.
+- **Painted sheet (0.14.0)**: the picture comes from a ChatGPT art sheet, cut and
+  made to tile by `tools/art/make_sheet_art.py`, on shapes built in code. Not yet
+  approved by Philip.
+- **Blender render (0.14.0)**: a picture rendered from a Blender model by
+  `tools/blender/make_ui.py`. Not yet approved by Philip.
+- **Drawn in code, kept**: made in code on purpose (its words or shape change
+  while the game runs); not waiting for a replacement.
 - **Blockout**: a real Blender file and GLB at the right size and pivot, not
   final art.
 - **Blender (0.6.0)**: modelled in Blender by script from a ChatGPT art sheet
@@ -12,6 +19,31 @@ modeller needs. Statuses:
   fallback (Settings > 3D models > Off).
 - **Production**: final art, approved.
 - **Planned**: not in the game yet.
+
+## What 0.14.0 added
+
+Philip (30 November 2026): "Replace the art still marked as temporary".
+
+| File | Made by | From | Used for |
+| --- | --- | --- | --- |
+| assets/art/ldn_art_shops.jpg (1361 x 584) | tools/art/make_sheet_art.py | sheet 10 | Six shopfronts with their upper floors |
+| assets/art/ldn_art_arches.jpg (668 x 334) | the same | sheet 12 | Three graffiti railway arches |
+| assets/art/ldn_art_girder.jpg (540 x 117) | the same | sheet 12 | The bridge girder with CAMDEN RUSH on it |
+| assets/art/ldn_art_surfaces.jpg (five 256 px tiles) | the same | sheet 9 | Tarmac, paving, red brick, yellow brick, cobbles, each made to repeat without a seam |
+| assets/art/ldn_art_skyline.jpg (1600 x 533) | the same | sheet 17 | The London skyline at the far end of the street |
+| assets/ui/ldn_ui_btn_plate_yellow.webp, _red (512 x 200) | tools/blender/make_ui.py | sheet 21, set B | Every menu button, stretched from the middle |
+| assets/ui/ldn_ui_btn_round_yellow.webp, _red, _orange (256 x 256) | the same | sheet 21, set B | PEDAL, BRAKE, HOP and pause |
+| assets/ui/ldn_ui_icon_rush.webp, _magnet, _shield, _double (128 x 128) | the same, from the token models of make_pickups.py | sheet 2 | Power-up pictures on the HUD and in How to play |
+| assets/ui/ldn_ui_sign_hop.webp (256 x 320) | the same | the 0.13.0 code-drawn sign | The warning sign over a hole in the road |
+
+How the pictures get onto the street is in TECHNICAL_ARCHITECTURE.md ("Painted
+street art"). Renders to look at: `art/renders/ui_buttons.png`,
+`art/renders/ui_icons.png`, `art/renders/ui/sign_hop.png`.
+
+**Still temporary after 0.14.0:** all sound effects (synthesised in code) and
+the logo (it waits for the name). **No sheet yet:** terraced houses (made up
+from the shop sheet for now).
+
 
 ## What 0.6.0 added
 
@@ -24,17 +56,18 @@ one file.
 
 Sheets 19 (title screens), 20 (logo animations) and 21 (button styles) were
 added in 0.8.0 as ideas. Philip chose title screen C, logo animation 1 and
-button style B, and 0.9.0 builds all three **in code, as temporary
-stand-ins for production artwork**:
+button style B, and 0.9.0 built all three in code as stand-ins. 0.14.0
+replaced the buttons with Blender renders; the status column says where each
+piece stands now:
 
 | Interface asset (0.9.0) | Where | Source | Status |
 | --- | --- | --- | --- |
-| Logo (RUSH HOUR, wheel O, LONDON banner, skyline, speed lines) | `src/ui/logo.ts`, `src/ui/logoGlyphs.ts` | Drawn as SVG after sheets 15, 19, 20. Letter outlines from Bungee (SIL Open Font License 1.1; font and licence in `tools/art/fonts/`, converted by `tools/art/logo_paths.py`) | Temporary |
-| Logo entrance "skid in" | `src/ui/ui.css` (`lg-*` keyframes) | Sheet 20, storyboard 1 | Temporary |
-| Arcade buttons and icons | `src/ui/ui.css` (`.btn`, `.tbtn`), `src/ui/icons.ts` | Sheet 21, set B; icons drawn in code | Temporary |
+| Logo (RUSH HOUR, wheel O, LONDON banner, skyline, speed lines) | `src/ui/logo.ts`, `src/ui/logoGlyphs.ts` | Drawn as SVG after sheets 15, 19, 20. Letter outlines from Bungee (SIL Open Font License 1.1; font and licence in `tools/art/fonts/`, converted by `tools/art/logo_paths.py`) | Temporary: waits for the game's name to be settled (the art says RUSH HOUR) |
+| Logo entrance "skid in" | `src/ui/ui.css` (`lg-*` keyframes) | Sheet 20, storyboard 1 | Drawn in code, kept (it moves the logo above, whatever that becomes) |
+| Arcade buttons and icons | `src/ui/ui.css` (`.btn`, `.tbtn`), `src/ui/icons.ts` | Sheet 21, set B; icons drawn in code | Blender render (0.14.0): plates and round buttons from `make_ui.py`; the small line icons (`icons.ts`) are drawn in code, kept |
 | Title scene | The game's own 3D street, rider and vehicles | Sheet 19, design C | Uses the existing models |
 | Bus stop shelter | `LDN_Prop_BusStop` in `LDN_Kit_Street` (first used in play in 0.9.0); code-made stand-in with models off | Sheet 11 | Blender model, not yet approved |
-| Long gutter puddle, water drops | `src/render/props.ts` (`gutter`), `src/render/Effects.ts` | Code | Temporary |
+| Long gutter puddle, water drops | `src/render/props.ts` (`gutter`), `src/render/Effects.ts` | Code | Drawn in code, kept |
 | Logo sting, soaking sound | `AudioManager.logoSting()`, `soak()` | Synthesised in code | Temporary |
 
 | File (assets/models/) | Script | Art sheet | Triangles |
@@ -94,17 +127,17 @@ Vehicles are used both as oncoming traffic and as stopped obstacles at the kerb.
 | Asset ID | File | Size | Pivot | Triangle budget | Notes | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | LDN_Character_Driver_Taxi, _Van, _Bus | see "Character and bicycle" above | | | | Since 0.11.0 the people at the windows are generated character models. The driver sits at the right-hand (UK driver's) window; on the home screen the van's mate leans from the passenger window, because the van's driver's side faces away from the camera | Code-made driver (spheres and tubes) kept as the fallback |
-| LDN_UI_ShoutBubble | ldn_ui_shout_bubble.png | 512 x 256, transparent | Centre | n/a | Spiky comic bubble, empty, so the words can be set in code | Placeholder (drawn in code) |
+| LDN_UI_ShoutBubble | ldn_ui_shout_bubble.png | 512 x 256, transparent | Centre | n/a | Spiky comic bubble, empty, so the words can be set in code | Drawn in code, kept (after sheet 18; the words are set in code) |
 | LDN_Pickup_Rush / Magnet / Shield / Double | ldn_pickup_rush.glb and so on | 0.9 m across | Centre | 400 each | Chunky 3D badge: lightning bolt (orange), horseshoe magnet (red), shield (blue), "x2" (purple). Must read from 80 m | **Blender (0.6.0)**: `ldn_kit_pickups.glb`, objects `LDN_Pickup_Rush` (orange, rocket), `_Magnet` (blue, horseshoe), `_Shield` (green, helmet), `_Double` (purple, gold x2), 612 to 948 triangles, following sheet 02 (its colours and icons differ from the ones first planned here). A soft glow sprite sits behind each. Sheet 02 also shows a Slow-mo clock and a Coin Bonus sack, which are not in the game |
-| LDN_UI_Icon_Rush / Magnet / Shield / Double | ldn_ui_icon_rush.png and so on | 128 x 128, transparent | n/a | n/a | The same four as flat HUD icons | Placeholder (drawn in code) |
+| LDN_UI_Icon_Rush / Magnet / Shield / Double | ldn_ui_icon_rush.png and so on | 128 x 128, transparent | n/a | n/a | The same four as flat HUD icons | Blender render (0.14.0): `assets/ui/ldn_ui_icon_rush.webp` and so on, the tokens themselves |
 
 ### Pedestrians (added in 0.3.0; Blender models since 0.6.0)
 
 | Asset | File | Size | Origin | Triangles | Notes | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | LDN_Pedestrian_Commuter, _Shopper, _Tourist, _Jogger, _Granny, _Builder, _Student, _Chef | ldn_pedestrian_commuter.glb and so on | About 0.5 x 0.3 x 1.75 standing (the game scales the Blender models 1.0 to 1.24 times since 0.7.0, so they stand 1.8 to 2.5 m; before that 1.25 to 1.55 times) | Ground, between the feet | 2,500 each | One shared skeleton. Clips: `walk` (loop), `idle`, `startle` (0.4 s sideways leap, arms up), `fist_shake` (loop). Each carries something: briefcase, shopping bags, map, nothing, handbag, mug, rucksack, ladle. A cross face that reads from 40 m. Art request 13 | **Blender (0.6.0)**: eight files, 2,615 to 3,948 triangles each, from sheet 13. No skeleton and no clips: each file holds five objects (`<id>_body`, `_leg_l`, `_leg_r`, `_arm_l`, `_arm_r`) with origins at the hips (0.11 either side, 0.66 up) and shoulders (0.3 either side, 1.13 up), and the game swings them with the same code that drove the placeholders. The left arm carries the prop; the right arm shakes the fist. Faces are modelled (eyes, brows, mouth), not textured |
-| LDN_UI_TemperMark | ldn_ui_temper_mark.png | 128 x 128 px, transparent | n/a | n/a | The comic sign for a temper: a red cross of four bent strokes with puffs of steam. Shown by the head of a shouting pedestrian | Placeholder (canvas, 0.7.0) |
-| LDN_UI_ShoutBubble_Pedestrian | ldn_ui_shout_pedestrian.png | 320 x 160 px each | n/a | n/a | Twelve lines since 0.7.0: OI! YOU!, WATCH IT!, ARE YOU BLIND?!, IT'S A ZEBRA!, SLOW DOWN!, MANIAC!, HOOLIGAN!, GET OFF THE ROAD!, comic swearing symbols, MY SHOPPING!, YOU LITTLE...!, I'LL HAVE YOU! Same spiky bubble as the drivers | Placeholder (canvas) |
+| LDN_UI_TemperMark | ldn_ui_temper_mark.png | 128 x 128 px, transparent | n/a | n/a | The comic sign for a temper: a red cross of four bent strokes with puffs of steam. Shown by the head of a shouting pedestrian | Drawn in code, kept |
+| LDN_UI_ShoutBubble_Pedestrian | ldn_ui_shout_pedestrian.png | 320 x 160 px each | n/a | n/a | Twelve lines since 0.7.0: OI! YOU!, WATCH IT!, ARE YOU BLIND?!, IT'S A ZEBRA!, SLOW DOWN!, MANIAC!, HOOLIGAN!, GET OFF THE ROAD!, comic swearing symbols, MY SHOPPING!, YOU LITTLE...!, I'LL HAVE YOU! Same spiky bubble as the drivers | Drawn in code, kept |
 
 ## Obstacles
 
@@ -145,26 +178,26 @@ arches and lock (sheet 12), the skyline (sheet 17) and the road surfaces
 
 | Asset ID | File | Size (m) | Pivot | Triangle budget | Notes | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| LDN_Road_Straight40 | ldn_road_straight40.glb | 40 long, 9.0 carriageway + 2 x 3.6 pavement | Start of the piece, road centre | 600 | Texture 1024x2048: tarmac, lane lines, double red lines, kerb, slabs, plus a roughness map for wet patches | Placeholder |
-| LDN_Road_Bend40_L / _R | ldn_road_bend40_l.glb | 40 m arc, 115 m radius | Start, road centre | 1,200 | Same texture as the straight | Placeholder |
-| LDN_Road_ZebraCrossing | ldn_road_zebra.glb | 4.0 long across 9.0 | Centre of the crossing | 300 | Stripes, zig-zags, give-way dashes, tactile paving | Placeholder |
+| LDN_Road_Straight40 | ldn_road_straight40.glb | 40 long, 9.0 carriageway + 2 x 3.6 pavement | Start of the piece, road centre | 600 | Texture 1024x2048: tarmac, lane lines, double red lines, kerb, slabs, plus a roughness map for wet patches | Painted sheet (0.14.0): tarmac and paving tiles from sheet 9 (`ldn_art_surfaces.jpg`); lines, kerbs and damp patches laid over them in code |
+| LDN_Road_Bend40_L / _R | ldn_road_bend40_l.glb | 40 m arc, 115 m radius | Start, road centre | 1,200 | Same texture as the straight | Painted sheet (0.14.0), as the straight |
+| LDN_Road_ZebraCrossing | ldn_road_zebra.glb | 4.0 long across 9.0 | Centre of the crossing | 300 | Stripes, zig-zags, give-way dashes, tactile paving | Drawn in code, kept (road markings) |
 | LDN_Prop_BelishaBeacon | ldn_prop_belisha_beacon.glb | 0.3 x 0.3 x 2.7 | Base | 300 | Separate emissive globe material so it can flash | **Blender (0.6.0)**: `LDN_Prop_Belisha`, 232 triangles. The pole only; the flashing globe is still the game's |
-| LDN_Building_Shopfront_A to F | ldn_building_shopfront_a.glb | 8 wide x 9 to 11 high x 1.5 deep | Front-left corner on the pavement edge | 1,500 each | Modular: shop bay, upper floors, parapet. Fictional names only | Placeholder. ChatGPT sheet 10 shows six shopfronts with made-up names |
-| LDN_Building_Terrace_A / B | ldn_building_terrace_a.glb | 8 x 10 x 1.5 | As above | 1,200 | London stock brick, sash windows, coloured doors | Placeholder |
-| LDN_Building_RailwayArch | ldn_building_railway_arch.glb | 8 x 7 x 2 | As above | 1,200 | Brick arch, roller shutter or market unit | Placeholder |
-| LDN_Set_CamdenBridge | ldn_set_camden_bridge.glb | spans 16.2, clearance 5.2 | Road centre | 2,500 | Riveted girder, lettering, brick abutments | Placeholder. ChatGPT sheet 12 shows the bridge, the arches and the lock |
+| LDN_Building_Shopfront_A to F | ldn_building_shopfront_a.glb | 8 wide x 9 to 11 high x 1.5 deep | Front-left corner on the pavement edge | 1,500 each | Modular: shop bay, upper floors, parapet. Fictional names only | Painted sheet (0.14.0): the six shops of sheet 10 (`ldn_art_shops.jpg`), in pairs, on code-built fronts |
+| LDN_Building_Terrace_A / B | ldn_building_terrace_a.glb | 8 x 10 x 1.5 | As above | 1,200 | London stock brick, sash windows, coloured doors | Painted sheet (0.14.0), made up from the shop sheet (upper floors over front doors). A terrace sheet of its own is asked for in the art requests |
+| LDN_Building_RailwayArch | ldn_building_railway_arch.glb | 8 x 7 x 2 | As above | 1,200 | Brick arch, roller shutter or market unit | Painted sheet (0.14.0): the graffiti arches of sheet 12 (`ldn_art_arches.jpg`) |
+| LDN_Set_CamdenBridge | ldn_set_camden_bridge.glb | spans 16.2, clearance 5.2 | Road centre | 2,500 | Riveted girder, lettering, brick abutments | Painted sheet (0.14.0): the girder lettering of sheet 12 (`ldn_art_girder.jpg`) and yellow brick from sheet 9, on the code-built bridge |
 | LDN_Prop_PhoneBox | ldn_prop_phone_box.glb | 0.9 x 0.9 x 2.5 | Base | 800 | Red, glazed panels | **Blender (0.6.0)**: `LDN_Prop_PhoneBox`, 384 triangles. |
 | LDN_Prop_PillarBox | ldn_prop_pillar_box.glb | 0.5 x 0.5 x 1.6 | Base | 400 | Red, black base | **Blender (0.6.0)**: `LDN_Prop_PillarBox`, 426 triangles. |
 | LDN_Prop_LampPost | ldn_prop_lamp_post.glb | 0.4 x 0.4 x 6.0 | Base | 500 | Black, lantern, bracket for a flag | **Blender (0.6.0)**: `LDN_Prop_Lamp`, 412 triangles. The flag on it is still the game's |
-| LDN_Prop_UnionFlag | ldn_prop_union_flag.glb | 1.0 x 0.6 | Hoist edge | 60 | Cloth plane | Placeholder |
+| LDN_Prop_UnionFlag | ldn_prop_union_flag.glb | 1.0 x 0.6 | Hoist edge | 60 | Cloth plane | Drawn in code, kept |
 | LDN_Prop_Tree_Autumn_A / B | ldn_prop_tree_autumn_a.glb | canopy 4 to 5 wide, 6 to 7 high | Base of the trunk | 900 | Chunky canopy in yellow, orange and red | **Blender (0.6.0)**: `LDN_Prop_Tree_Plane` (1,472), `LDN_Prop_Tree_Round` (812), `LDN_Prop_Tree_Young`, 448 triangles. Three trees, placed at random sizes and turns |
 | LDN_Prop_Bollard | ldn_prop_bollard.glb | 0.2 x 0.2 x 1.0 | Base | 150 | Black, gold band | **Blender (0.6.0)**: `LDN_Prop_Bollard`, 244 triangles. |
 | LDN_Prop_Bench | ldn_prop_bench.glb | 1.8 x 0.6 x 0.9 | Base centre | 400 | Wood slats, iron ends | **Blender (0.6.0)**: `LDN_Prop_Bench`, 684 triangles. |
 | LDN_Prop_Bin | ldn_prop_bin.glb | 0.6 x 0.6 x 1.1 | Base | 300 | Black, gold band | **Blender (0.6.0)**: `LDN_Prop_Bin`, 284 triangles. |
 | LDN_Prop_BusStop | ldn_prop_bus_stop.glb | 3.2 x 1.4 x 2.6 | Base centre | 600 | Shelter, red roundel-style sign (not the real logo) | **Blender (0.6.0)**: `LDN_Prop_BusStop`, 482 triangles. The sign is a plain red disc, not the real roundel |
-| LDN_Prop_Awning | ldn_prop_awning.glb | 3.0 x 1.2 | Wall edge | 80 | Striped canvas, tintable | Placeholder |
-| LDN_Sky_Camden_Afternoon | ldn_sky_camden_afternoon.jpg | 2048 x 1024 | n/a | n/a | Equirectangular sky, sun ahead and to the right, 36 degrees up | Placeholder |
-| LDN_Backdrop_Skyline | ldn_backdrop_skyline.png | 2048 x 1024, transparent | n/a | n/a | Clock tower, Parliament roofline, wheel, hazed | Placeholder. ChatGPT sheet 17 (`art/sheets/rushhour_sheet_17_skyline.jpg`, 2061 x 687) is ready to use |
+| LDN_Prop_Awning | ldn_prop_awning.glb | 3.0 x 1.2 | Wall edge | 80 | Striped canvas, tintable | Drawn in code, kept (the painted shops carry their own awnings; these are the market stalls') |
+| LDN_Sky_Camden_Afternoon | ldn_sky_camden_afternoon.jpg | 2048 x 1024 | n/a | n/a | Equirectangular sky, sun ahead and to the right, 36 degrees up | Painted to match the sheets (0.14.0): a pink and blue evening gradient made in code from the sheets' colours, with painted clouds |
+| LDN_Backdrop_Skyline | ldn_backdrop_skyline.png | 2048 x 1024, transparent | n/a | n/a | Clock tower, Parliament roofline, wheel, hazed | Painted sheet (0.14.0): sheet 17 (`ldn_art_skyline.jpg`, 1600 x 533), faded into the haze |
 | LDN_Prop_BikeRack | ldn_kit_street.glb | 2.1 x 1.7 x 1.0 | Base centre | 1,700 | Three hoops with three parked bikes, along X | **Blender (0.6.0)**: `LDN_Prop_BikeRack`, 1,656 triangles |
 | LDN_Prop_TrafficLight | ldn_kit_street.glb | 0.4 x 0.4 x 3.6 | Base | 400 | Three lamps, does not change | **Blender (0.6.0)**: `LDN_Prop_TrafficLight`, 376 triangles. New street set piece |
 | LDN_Prop_Planter | ldn_kit_street.glb | 1.55 x 0.6 x 0.93 | Base centre | 600 | Wooden box with a shrub | **Blender (0.6.0)**: `LDN_Prop_Planter`, 584 triangles |

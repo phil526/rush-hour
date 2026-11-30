@@ -1,6 +1,6 @@
 # Rush Hour: game design
 
-> **Name.** The game is called **Rush Hour** (renamed from the working title LDN Rush on 28 November 2026). The project folder (`ldn-rush`), the save key (`ldnrush.save.v1`) and the `LDN_` asset prefix keep the old code name so nothing already saved or exported breaks.
+> **Name.** The game is called **Rush Hour** (renamed from the working title LDN Rush on 28 November 2026). On 30 November 2026 Philip asked for other names, because "Rush Hour" is a registered trade mark for a traffic puzzle game; seven were suggested (CHANGELOG, 0.14.0) and none is chosen yet. The project folder (`ldn-rush`), the save key (`ldnrush.save.v1`) and the `LDN_` asset prefix keep the old code name so nothing already saved or exported breaks.
 
 Version 0.2.0. This describes the game as it is built today, then what is
 planned. Numbers come from `src/core/config.ts`, which is the single place to
@@ -85,7 +85,9 @@ shakes a fist and shouts as the rider gets close (a comic shout bubble: "OI!",
 with two stabs on the horn. Three in four of the stopped cars, taxis, vans and
 buses along the kerb do the same as the rider squeezes past, from the window
 that faces the road. It is decoration and sound only: drivers never change the
-rules or hit anyone.
+rules or hit anyone. Since 0.14.0 the bubble shrinks away as the vehicle comes
+alongside (it is gone at 3 m ahead of the rider), so it never covers the road
+as the vehicle passes the camera.
 
 ## Pedestrians (new in 0.3.0)
 
@@ -209,6 +211,8 @@ middle; active power-ups under the hearts.
 Touch devices get round PEDAL, BRAKE and HOP buttons (HOP turns into TRICK in
 the air). Since 0.9.0 every button is in the arcade style Philip chose (sheet
 21, set B): chunky, slanted, yellow with a navy outline, red while pressed.
+Since 0.14.0 the buttons are pictures of Blender models (glossy plates and
+domed round buttons), not CSS drawings; they behave the same.
 The title screen (0.9.0, sheet 19 design C; since 0.9.1 he pedals in a
 straight line, not a skid) shows the rider riding towards
 the camera with a cab, a van and a bus on his tail (since 0.11.0 the taxi

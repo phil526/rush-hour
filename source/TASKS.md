@@ -5,6 +5,27 @@ same change as the work.
 
 ## Waiting on Philip
 
+- [ ] Install the Android test build (0.14.0) on a real phone and say what
+      happens: does it install, is it full screen, is it smooth, does the
+      Back button behave, is anything cut off by the camera cut-out? Which
+      phone is it?
+- [ ] Look at the painted street and the Blender buttons (0.14.0): right
+      look? Too busy at speed? Is St Paul's too big at the end of the street
+      on a phone?
+- [ ] Choose a name. "Rush Hour" is a registered trade mark for a traffic
+      puzzle game. Ideas given: On Yer Bike, Wheelie Late, Peg It, Kerb
+      Hopper, Big Smoke BMX, Bus Lane Bandit, Back Pegs (or the working
+      title LDN Rush). The logo, the bridge lettering and the app's name
+      follow from it. The App Store and trade mark registers still need a
+      person to check them.
+- [ ] Sound effects are the last temporary thing. Replace them from a free
+      library he picks, or with generated sounds (credits, ask first)?
+- [ ] A ChatGPT sheet of terraced house fronts (request in
+      `docs/ART_REQUESTS_PHASE2.md`), to replace the terraces made up from
+      the shop sheet.
+- [ ] Read Higgsfield's full terms and the music model's terms before
+      anything made with it is sold (the help page says commercial use is
+      allowed; the terms page could not be read automatically).
 - [ ] Try the leaderboard (0.13.0): are the house scores (1,000 to 50,000)
       the right height, are three initials right, and should it go online
       (one shared table) later? That needs a small free database service he
@@ -124,6 +145,21 @@ same change as the work.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Done in 0.14.0
+
+- [x] Philip (30 November, 18:13): "Yeah, make the Android test build."
+      Capacitor shell, GitHub workflow, emulator check of 21 points, APK on
+      the `android-test-output` branch. Not on a real phone yet.
+- [x] Philip (18:14): "Replace the art still marked as temporary". Painted
+      sheets on the street (shops, arches, bridge, road, sky, skyline);
+      Blender renders for the buttons, power-up pictures and HOP sign. 10 new
+      browser checks.
+- [x] Philip (18:14): other name suggestions. Seven given, none chosen.
+- [x] Philip (18:14): "What's the Higgsfield issue?" Answered: the licence
+      had not been checked; its help page allows commercial use.
+- [x] A driver's shout bubble no longer fills the screen as his vehicle
+      passes the camera.
 
 ## Done in 0.13.0
 

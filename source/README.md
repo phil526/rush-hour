@@ -9,8 +9,8 @@ and squeezing past rush-hour traffic whose drivers lean out of their windows
 to shake a fist at you. At zebra crossings people step into the road, leap
 out of your way and tell you what they think.
 
-**Status: playable prototype, version 0.13.0 (29 November 2026).** New in 0.13.0: a leaderboard (a top ten with three initials, kept on the device, starting with ten house scores to beat), no more slow motion when the bus queue is soaked, and warning stripes and a HOP warning sign on the potholes, missing manhole covers and open drains, so they no longer look like the street's harmless puddles. New in 0.12.0: it can be played with a controller, and it is set up for the Edge browser on an Xbox and a television (larger interface kept clear of the screen's edges, controller menus, a loading message instead of a blank page; not yet tried on a real Xbox, see "On an Xbox" below). New in 0.11.0: the angry people leaning out of the taxi, the van and the bus are character models now (generated 3D models in the rider's style, shaking their fists; cars borrow the same three), and the coin has been rebuilt in Blender as a chunky gold piece with a polished finish that catches the light as it spins. New in 0.10.0: the rider's little sister rides on the back of his bike on the home screen, standing on the pegs and waving (a generated 3D model, like the rider). 0.9.1 made the rider pedal in a straight line on the home screen. New in 0.9.0: a new title screen (the rider with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider, his little sister and the three angry drivers are 3D models generated from character art (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
-Still temporary and made in code: the road, buildings, bridge, sky and skyline, shout bubbles, the logo (drawn in code from the ChatGPT sheets, lettering from the open-source Bungee typeface), the buttons and HUD, and every sound effect. None of the Blender models has been approved yet, and nothing has been played on a real device.
+**Status: playable prototype, version 0.14.0 (30 November 2026).** New in 0.14.0: the art that was marked temporary is replaced. The street carries the painted art sheets (six named shopfronts, graffiti railway arches, the lettered bridge, tarmac and paving, an evening sky and the London skyline), and the buttons, power-up pictures and warning sign are Blender renders. There is also an Android test build (an APK that GitHub builds and checks in an emulator on every change; see "On Android" below). New in 0.13.0: a leaderboard (a top ten with three initials, kept on the device, starting with ten house scores to beat), no more slow motion when the bus queue is soaked, and warning stripes and a HOP warning sign on the potholes, missing manhole covers and open drains, so they no longer look like the street's harmless puddles. New in 0.12.0: it can be played with a controller, and it is set up for the Edge browser on an Xbox and a television (larger interface kept clear of the screen's edges, controller menus, a loading message instead of a blank page; not yet tried on a real Xbox, see "On an Xbox" below). New in 0.11.0: the angry people leaning out of the taxi, the van and the bus are character models now (generated 3D models in the rider's style, shaking their fists; cars borrow the same three), and the coin has been rebuilt in Blender as a chunky gold piece with a polished finish that catches the light as it spins. New in 0.10.0: the rider's little sister rides on the back of his bike on the home screen, standing on the pegs and waving (a generated 3D model, like the rider). 0.9.1 made the rider pedal in a straight line on the home screen. New in 0.9.0: a new title screen (the rider with a cab, a van and a bus on his tail), a red and yellow animated logo with a BMX wheel for the O, chunky yellow arcade buttons throughout, and bus stops: ride through the long puddle beside one and the queue gets soaked, for points. New in 0.8.0: a button to pedal faster (hold PEDAL, or F), and three sheets of ideas from ChatGPT for a new title screen, an animated logo and new buttons (`art/sheets/` 19 to 21; Philip chose C, 1 and B, built in 0.9.0). New in 0.7.0: smaller, angrier people on the crossings, brake and landing skids, a backflip, superman or front flip off every ramp, and a broadside skid when the last life goes. The vehicles, pedestrians, trees, street furniture, obstacles, coins, power-up tokens and the BMX are Blender models, built by script from art sheets made in ChatGPT (`art/sheets/`, `tools/blender/`, see BLENDER_PIPELINE.md). The rider, his little sister and the three angry drivers are 3D models generated from character art (see `tools/rider3d/README.md`) and the music is a generated track (`assets/audio/`).
+Still temporary: every sound effect (made in code), and the logo, which waits for the game's name to be settled ("Rush Hour" is a registered trade mark for a traffic puzzle game; see CHANGELOG 0.14.0 for other ideas). The terraced houses have no art sheet of their own yet and are made up from the shop sheet. None of the Blender models or the new art has been approved yet, and nothing has been played on a real device.
 
 Built with Three.js, TypeScript and Vite. Runs in a browser on phones, tablets
 and desktops.
@@ -47,7 +47,7 @@ address it prints on the phone.
 npm run build      # type-check, then build dist/index.html (one self-contained file)
 npm run preview    # serve the built file at http://localhost:4173
 npm test           # 51 headless tests (no browser needed)
-npm run e2e        # 306 browser checks against dist/ (needs Playwright + Chromium)
+npm run e2e        # 323 browser checks against dist/ (needs Playwright + Chromium)
 ```
 
 ## Controls
@@ -165,3 +165,21 @@ content security policy it is published with.
 Not tested: any real phone, tablet, Xbox, controller or desktop GPU; real frame rates; Safari
 and Firefox; the sounds and the music (the test machine has no audio
 output, so nothing has been heard, only measured). See `HANDOFF.md` for the full list of known limitations.
+
+## On Android
+
+A test build for Android phones and tablets (Android 7 or later) is made by
+GitHub on every change: `source/android` is a Capacitor shell round the same
+web game. Download the latest test APK on the phone from
+`https://raw.githubusercontent.com/phil526/rush-hour/android-test-output/rush-hour-test.apk`
+(or, once a build from main has passed its check, from the release
+`android-test`), open it and allow the install. It is signed with a test
+key, so Play Protect may warn about an unknown developer. It installs as
+"Rush Hour"; later test builds install over it and keep the scores.
+
+Each build is checked in an Android 14 emulator (21 checks: it installs,
+opens full screen, a tap on PLAY starts a run with sound, the Back button
+pauses and closes panels, saved data survives closing the app). **It has not
+been run on a real phone**, and an emulator says nothing about frame rate.
+A store release needs its own signing key and a Google Play developer
+account; iOS needs a Mac and an Apple developer account. Neither is started.

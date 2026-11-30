@@ -2,6 +2,108 @@
 
 Newest first. Dates are UK dates.
 
+## 0.14.0 (30 November 2026): the temporary art replaced, and an Android test build
+
+Philip said (18:13): "Yeah, make the Android test build." and (18:14):
+"Replace the art still marked as temporary, and give me some other name
+suggestions which aren't trademarked or might have an issue."
+
+**The street (painted art sheets in place of code-drawn stand-ins)**
+
+- **Shopfronts.** The six shops of sheet 10 (fish and chips, The Lock Inn,
+  Camden Vintage, Vinyl Junkies, Camden Ink and Boot Box, all made-up names)
+  are on the high street and the market, in pairs, with their own upper
+  floors.
+- **Railway arches.** The graffiti arches of sheet 12 are the viaduct on the
+  lock streets: three lengths of three arches, a little lower than before,
+  which is the shape they were painted in, on yellow London brick.
+- **The bridge.** The girder carries the sheet's CAMDEN RUSH lettering, on
+  yellow brick abutments. (If the game is renamed the lettering still reads
+  as a place name.)
+- **Terraces.** There is no sheet for the terraced houses, so they are put
+  together from the shop sheet: its upper floors over its own front doors,
+  in four colours of brick. They read as terraces at speed; a painted
+  terrace sheet would still be better and is asked for in the art requests.
+- **Road and pavement.** The tarmac and the paving slabs are the tiles of
+  sheet 9, with the lane lines, red lines, kerbs and damp patches still
+  laid over them in code.
+- **Sky and skyline.** The sky is the pink and blue evening of the sheets,
+  and the far end of every street is the skyline of sheet 17 (the Gherkin,
+  Tower Bridge, St Paul's and the BT Tower among it) in the haze.
+- **Fall-back.** If any sheet cannot be read the street is drawn in code as
+  before; `?noart` shows that street on purpose.
+
+**The interface (Blender renders in place of CSS and canvas stand-ins)**
+
+- **Menu buttons.** Every yellow button is now a glossy plate modelled and
+  rendered in Blender after sheet 21, set B (red when pressed), stretched
+  from its middle to fit. The words and icons are still set by the page.
+- **Touch buttons.** PEDAL, BRAKE, HOP and pause are a domed arcade button
+  in a navy surround: yellow, red when pressed, orange for a trick in the
+  air.
+- **Power-up pictures.** The HUD and How to play show the four Blender
+  tokens themselves (rocket, magnet, helmet, x2).
+- **Warning sign.** The sign that floats over a hole in the road is a
+  Blender model: red triangle, exclamation mark, HOP plate.
+- All of it comes from one script, `tools/blender/make_ui.py`.
+
+**Fixed on the way**
+
+- A driver's shout bubble grew to fill a phone's screen as his vehicle
+  passed between the rider and the camera. It now shrinks away as the
+  vehicle comes alongside.
+
+**Kept as they are, and no longer called temporary**
+
+- The speech bubbles and the temper mark are drawn in code after sheet 18,
+  because their words change. The gutter splash, the water drops, the
+  warning stripes painted round a hole, the lane markings and the Union flag
+  are drawn in code and are meant to be.
+- **Still temporary:** every sound effect (synthesised in code), and the
+  logo, which waits for the name to be settled. The home screen now says
+  "Sound effects are still temporary".
+
+**Android test build (0.13.1, the same day)**
+
+- The game in an Android app shell (Capacitor 8.6.3, `source/android`):
+  full screen, the screen kept awake, the phone's Back button pauses a run,
+  closes a panel and, on the home screen, puts the app in the background.
+- GitHub builds a test APK on every change, installs it in an Android 14
+  emulator and runs 21 checks on the real app (`scripts/android-check.mjs`).
+  The latest APK is on the branch `android-test-output`; a build from main
+  that passes its check also goes on the release `android-test`.
+- Signed with a test key kept in the repository, never for a store.
+- The emulator needed software drawing through ANGLE (`swangle_indirect`);
+  with the usual `swiftshader_indirect` the emulator itself stopped while
+  the game was drawing.
+
+**Names.** "Rush Hour" is a registered trade mark for a traffic puzzle game.
+Seven other ideas, each clear in a Steam search on 30 November (the App
+Store and the trade mark registers were not checked): On Yer Bike, Wheelie
+Late, Peg It, Kerb Hopper, Big Smoke BMX, Bus Lane Bandit, Back Pegs. The
+working title LDN Rush was clear too.
+
+**Higgsfield.** Its help page "Who owns my generations and can I use them
+commercially" (2 August 2026) says the user owns what they generate and may
+use it commercially on any plan, without credit. The full terms page and
+the terms of the music model behind it could not be read automatically and
+are still to be checked by a person before anything is sold.
+
+**How it was tested.** In the cloud, on 30 November: 51 of 51
+simulation tests, and the full browser suite, 323 of 323 checks in 23
+minutes (10 of them new for the painted street and the interface pictures,
+7 for the phone's Back button). Philip's PC was asked first, as he chose
+for long runs; the request was not answered within a few minutes, so it was
+withdrawn and the run was done in the cloud. The page for the Claude link
+was checked again under its strict content security policy. On GitHub, the
+Android app built from this version passed 21 of 21 checks in an Android 14
+emulator. Two older checks that wait for something to happen on the title
+screen (the taxi driver's fist, the passenger's wave) were given longer to
+wait, because the painted scene draws more slowly in the test browser; what
+they check did not change. Nothing here has been tried on a real phone,
+tablet or Xbox, and the emulator draws in software, so it says nothing
+about how smooth the game is.
+
 ## 0.13.0 (29 November 2026): a leaderboard, no slow-down at the splash, marked holes
 
 Philip said (19:37): "This game needs a leaderboard." Asked whether it should

@@ -89,12 +89,13 @@ uncomfortable on a real device, they are the first things to turn down.
   Philip's request. Their temper is shown the comic way: both arms up, a
   stamping jump, a throbbing red temper mark by the head and a shaking bubble.
 
-## What is temporary in 0.6.0 and 0.7.0
+## What is temporary (brought up to date for 0.14.0)
 
 "Blender model" below means built in Blender by script from a ChatGPT art
 sheet (`art/sheets/`), in a chunky toy style with flat colours and no
 textures, and **not yet approved by Philip**. "Placeholder" means made in
-code and temporary.
+code and temporary. Since 0.14.0 only the sound effects and the logo are still
+temporary; the logo waits for the game's name.
 
 | Item | State |
 | --- | --- |
@@ -103,15 +104,17 @@ code and temporary.
 | Pedestrians | **Blender models (0.6.0)** from sheet 13: eight characters, each in five parts moved by code (walking, leaping, fist-shaking). Modelled faces, no textures |
 | Vehicles | **Blender models (0.6.0)** from sheets 04 to 06: double-decker, black taxi, white van, hatchback. Rounder and simpler than the sheets |
 | Trees and street furniture | **Blender models (0.6.0)** from sheet 11: plane tree, round tree, young tree, lamp, phone box, pillar box, bollard, bin, bench, bus stop, bike rack, traffic light, belisha pole, planter. The bus stop sign is a plain red disc, not the real roundel |
-| Buildings, shopfronts, bridge | Placeholder: flat fronts with textures painted in code |
-| Shop names (Lock Records, Chalk Cycles, Naz Grocers, Towpath Tattoo, Vinyl & Ink) | Invented placeholders, not real businesses. Sheet 10 uses other made-up names (Camden Ink, Vinyl Junkies, Camden Vintage, Boot Box, Camden Fish & Chips, The Lock Inn); none of them is in the game yet |
-| Skyline | Placeholder: painted silhouette on a flat card |
+| Buildings, shopfronts, bridge | **Painted sheets (0.14.0)** on flat fronts built in code: the six shops of sheet 10 in pairs, the graffiti arches and the lettered girder of sheet 12, brick from sheet 9. Terraced houses have no sheet and are made up from the shops' upper floors and doors. Not yet approved |
+| Shop names | Since 0.14.0 the street shows the sheet's made-up names: Camden Fish & Chips, The Lock Inn, Camden Vintage, Vinyl Junkies, Camden Ink, Boot Box. None is a real business as far as the sheet's author intended; nobody has searched for clashes |
+| Sky, skyline, road | **Painted (0.14.0)**: the skyline of sheet 17 in the haze at the end of the street, an evening sky in the sheets' pink and blue, tarmac and paving from sheet 9 |
 | Obstacles | **Blender models (0.6.0)** from sheet 07: cone, barrier, branch, crates, drain, manhole, pothole, scaffold, skip, roadworks, market stall, ramp. The puddle stays a game effect |
 | Coins | **Blender model, rebuilt in 0.11.0** when Philip asked for "that nice polished look": a chunky gold piece with a rounded rim and the bicycle from sheet 07 in raised relief, drawn with a polished-gold finish (a picture of a gold ball in a studio, rendered in Blender by `make_matcap.py`, that the coin is shaded from). `art/renders/coin.png` |
-| HUD portrait | Placeholder drawn in code |
+| HUD portrait | A picture of the rider model's face (`assets/ui/ldn_ui_portrait_rider.jpg`) |
 | Logo | **Built in code (0.9.0), temporary**: the logo sheets 15, 19, 20 and 21 all show, drawn as an SVG: slanted red letters with a yellow edge and a navy outline, a BMX wheel for the O in HOUR, speed lines, a white LONDON banner and a generic skyline behind. The lettering is the open-source Bungee typeface (SIL OFL 1.1), slanted 13 degrees; it is close to the sheets' hand lettering but not the same. Production artwork from ChatGPT or an illustrator would replace it |
 | Passenger: the rider's little sister (0.10.0) | **Generated model in the game.** Philip picked idea A from sheet 22 (three ideas drawn with Higgsfield in the rider's style): about nine, two big afro puffs with yellow bobbles, bright yellow puffer jacket over a pale grey hoodie, purple leggings, thick white socks, chunky white and lilac trainers with no brand marks, beaded bracelets, cheeky closed smile. Sheet 23 is her turnaround. Yellow against his red is deliberate: the pair read as the game's two colours. Not chosen: B best mate (green beanie, glasses, striped rugby shirt), C the DJ (braids, headphones, teal bomber) |
 | Title screen, logo animation, buttons | **Built in code (0.9.0)** from Philip's picks: title screen C (sheet 19: rush hour with angry drivers on his tail; the sheet shows a skid, but since 0.9.1 he rides straight at the camera, as Philip asked), logo animation 1 (sheet 20: skid in, HOUR slams down, wheel spins) and button style B (sheet 21: arcade, chunky slanted yellow with a navy outline, red when pressed). Not built: A jumping the taxi at sunset, B the graffiti shutter, D the neon night backflip; logo animations 2 bus wipe and 3 spray paint; button styles A street sign, C graffiti sticker, D tarmac and road sign |
+| Buttons, power-up pictures, warning sign (0.14.0) | **Blender renders**: glossy yellow arcade plates and domed round buttons after sheet 21, set B (red when pressed), the four tokens as HUD pictures, a red warning triangle over a HOP plate. `tools/blender/make_ui.py`. Not yet approved |
+| Speech bubbles, temper mark | Drawn in code after sheet 18, and kept that way: their words change |
 | Angry drivers (0.11.0) | **Generated models in the game.** Philip asked for character models for the people hanging out of the taxi, the van and the bus. The taxi driver (flat cap, check shirt, dark jacket, red nose), the van driver (bald, beard, hi-vis vest) and the bus driver (peaked cap with a gold band, navy jumper, tie) from sheet 18 were redrawn as turnarounds in the rider's style (sheets 24 to 26, Higgsfield) and turned into rigged models. Comic and furious, never threatening. Cars borrow the same three. The code-made spheres and tubes remain as the fallback |
 | Power-up tokens | **Blender models (0.6.0)** from sheet 02: orange rocket (Rush), blue magnet, green helmet (Shield), purple x2 |
 | HUD icons | Placeholder: drawn on a canvas in code, in the old colours |

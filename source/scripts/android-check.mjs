@@ -133,7 +133,7 @@ if (url) try {
   const bootSeconds = Math.round((Date.now() - t0) / 1000);
   const pageText = home ? '' : await G(() => document.body.innerText.slice(0, 300)).catch(() => '');
   check('it reaches the home screen with PLAY on it', home, home ? `${bootSeconds} s on this emulator` : pageText);
-  await sleep(3000);
+  await sleep(7000);      // the loading screen takes a few seconds to fade on an emulator
   shot('1-home');
   const gl = await G(() => { const c = document.querySelector('canvas'); const g = c && (c.getContext('webgl2') || c.getContext('webgl')); return g ? { version: g.getParameter(g.VERSION), lost: g.isContextLost(), w: c.width, h: c.height } : null; });
   check('the 3D picture has a working WebGL context', gl && !gl.lost && gl.w > 0, JSON.stringify(gl));
@@ -177,6 +177,7 @@ if (url) try {
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     check('Back during a run pauses it', await waitFor(() => window.__ldn.state === 'paused', 15000), await G(() => window.__ldn.state));
     check('and the app is still in front', front());
+    await sleep(2500);    // the picture is a few frames behind the game on an emulator
     shot('3-paused');
     await sleep(800);
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
