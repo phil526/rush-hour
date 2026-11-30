@@ -905,6 +905,14 @@ if (section('Painted street and Blender interface art (phone and desktop)')) {
   await until(page, () => window.__ldn.state === 'playing');
   const round = await G(page, () => { const q = (sel, ps) => getComputedStyle(document.querySelector(sel), ps).backgroundImage.slice(0, 28); return { hop: q('.tbtn.act', '::before'), pedal: q('.tbtn.pedal', '::before'), pause: q('.pause-btn', '::after'), own: getComputedStyle(document.querySelector('.tbtn.act')).backgroundImage }; });
   check('the touch buttons and the pause button are the Blender round button', [round.hop, round.pedal, round.pause].every(u => /^url\("data:image\/webp/.test(u)) && round.own === 'none', JSON.stringify(round));
+  // 0.14.1 (Philip: the buttons "don't fit the letters"): every word must sit inside the yellow face of its button with room to spare.
+  // The face is a circle 0.40 of the button's width across its radius, centred 44% of the way down the button's box.
+  const fit = await G(page, () => { const out = {}; const l = document.querySelector('.tbtn.act .l'); const was = l.textContent;
+    const measure = (sel, name) => { const b = document.querySelector(sel).getBoundingClientRect(), t = document.querySelector(sel + ' span').getBoundingClientRect();
+      const cx = b.left + b.width / 2, cy = b.top + b.height * 0.443, R = b.width * 0.40;
+      out[name] = { size: Math.round(b.width), reach: +Math.max(...[[t.left, t.top], [t.right, t.top], [t.left, t.bottom], [t.right, t.bottom]].map(([x, y]) => Math.hypot(x - cx, y - cy) / R)).toFixed(2) }; };
+    measure('.tbtn.pedal', 'PEDAL'); measure('.tbtn.brake', 'BRAKE'); l.textContent = 'HOP'; measure('.tbtn.act', 'HOP'); l.textContent = 'TRICK'; measure('.tbtn.act', 'TRICK'); l.textContent = was; return out; });
+  check('PEDAL, BRAKE, HOP and TRICK sit well inside the face of their buttons', Object.values(fit).every(f => f.reach <= 0.85), JSON.stringify(fit));
   await G(page, () => document.querySelector('.tbtn.pedal').classList.add('down'));
   check('a pressed touch button changes to the red one', await G(page, () => { const up = getComputedStyle(document.querySelector('.tbtn.brake'), '::before').backgroundImage, down = getComputedStyle(document.querySelector('.tbtn.pedal'), '::before').backgroundImage; return down !== up && /^url\("data:image\/webp/.test(down); }));
   await G(page, () => document.querySelector('.tbtn.pedal').classList.remove('down'));

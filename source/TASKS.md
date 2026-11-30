@@ -5,7 +5,9 @@ same change as the work.
 
 ## Waiting on Philip
 
-- [ ] Install the Android test build (0.14.0) on a real phone and say what
+- [ ] The touch buttons are bigger in 0.14.1 (100 px, were 86): do PEDAL,
+      BRAKE and HOP fit on your phone now, and is the size right?
+- [ ] Install the Android test build (0.14.1) on a real phone and say what
       happens: does it install, is it full screen, is it smooth, does the
       Back button behave, is anything cut off by the camera cut-out? Which
       phone is it?
@@ -145,6 +147,13 @@ same change as the work.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Done in 0.14.1
+
+- [x] Philip (30 November, 22:51): "Can we make the buttons a little bit
+      bigger? They don't fit the letters of break and jump". Round touch
+      buttons 100 px (84 px sideways), words measured against the yellow
+      face by a new browser check.
 
 ## Done in 0.14.0
 

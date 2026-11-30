@@ -212,7 +212,9 @@ Touch devices get round PEDAL, BRAKE and HOP buttons (HOP turns into TRICK in
 the air). Since 0.9.0 every button is in the arcade style Philip chose (sheet
 21, set B): chunky, slanted, yellow with a navy outline, red while pressed.
 Since 0.14.0 the buttons are pictures of Blender models (glossy plates and
-domed round buttons), not CSS drawings; they behave the same.
+domed round buttons), not CSS drawings; they behave the same. Since 0.14.1
+the round touch buttons are 100 px across (84 px on a phone held sideways),
+so that the words fit inside the yellow face.
 The title screen (0.9.0, sheet 19 design C; since 0.9.1 he pedals in a
 straight line, not a skid) shows the rider riding towards
 the camera with a cab, a van and a bus on his tail (since 0.11.0 the taxi

@@ -133,7 +133,9 @@ if (url) try {
   const bootSeconds = Math.round((Date.now() - t0) / 1000);
   const pageText = home ? '' : await G(() => document.body.innerText.slice(0, 300)).catch(() => '');
   check('it reaches the home screen with PLAY on it', home, home ? `${bootSeconds} s on this emulator` : pageText);
-  await sleep(7000);      // the loading screen takes a few seconds to fade on an emulator
+  // the loading screen stays up until the models are in, then fades: wait for it before the picture
+  await waitFor(() => { const b = document.querySelector('.boot'); return !b || getComputedStyle(b).opacity === '0'; }, 120000).catch(() => false);
+  await sleep(1500);
   shot('1-home');
   const gl = await G(() => { const c = document.querySelector('canvas'); const g = c && (c.getContext('webgl2') || c.getContext('webgl')); return g ? { version: g.getParameter(g.VERSION), lost: g.isContextLost(), w: c.width, h: c.height } : null; });
   check('the 3D picture has a working WebGL context', gl && !gl.lost && gl.w > 0, JSON.stringify(gl));

@@ -6,6 +6,12 @@ Read this first when picking the project up in a new session.
 
 ## Where things stand (30 November 2026)
 
+Version 0.14.1 (the same evening, 22:51) made the round touch buttons bigger
+at Philip's request, because BRAKE and HOP did not fit their buttons on his
+phone: 100 px across, 84 px on a phone held sideways (`.tbtn` in
+`src/ui/ui.css`), with a browser check that measures each word against the
+yellow face.
+
 Version 0.14.0 answers two requests from Philip on the evening of
 30 November: (18:13) "Yeah, make the Android test build." and (18:14)
 "Replace the art still marked as temporary, and give me some other name
@@ -281,7 +287,7 @@ cd /mnt/project-files/ldn-rush      # copy to local disk first; do not run npm o
 npm install
 npm test                            # 38 tests
 npm run build                       # dist/index.html
-npm run e2e                         # 323 browser checks, about 23 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
+npm run e2e                         # 324 browser checks, about 23 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
 ```
 
 To publish: `npm run build`, then
