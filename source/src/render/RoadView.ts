@@ -3,8 +3,9 @@
 //
 // Each (segment kind, theme, variant) is built once into a "template" of three
 // merged geometries (road, textured façades, vertex-coloured props) and then
-// reused for every segment of that type, with pooled meshes. All of it is
-// TEMPORARY placeholder art for the Camden district.
+// reused for every segment of that type, with pooled meshes. Since 0.14.0 the
+// façades, the road, the bridge lettering, the sky and the skyline carry the painted
+// art sheets (src/render/sheetArt.ts); the shapes they sit on are built here in code.
 
 import * as THREE from 'three';
 import { CFG } from '../core/config';

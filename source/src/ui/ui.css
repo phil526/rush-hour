@@ -172,7 +172,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 /* the pulse is a glow and a beat of the label, not a change of size: a button that keeps resizing is harder to hit */
 @keyframes playpulse { 100% { filter: brightness(1.1) drop-shadow(0 0 12px rgba(255, 210, 31, 0.85)); } }
 .screen.menu .btn.primary > * { display: inline-block; animation: playbeat 0.9s ease-in-out infinite alternate; }
-@keyframes playbeat { 100% { transform: scale(1.07); } }
+@keyframes playbeat { 0% { transform: skewX(-9deg); } 100% { transform: skewX(-9deg) scale(1.07); } }
 .btn.small { min-height: 42px; font-size: 13.5px; border-width: 3px !important; box-shadow: 0 4px 0 #0b1433; }
 .btn.danger { background: linear-gradient(#ff6b4a 0%, #f21b36 46%, #de0a2a 47%, #b3001e 100%); color: #fff !important; }
 .btn-row { display: flex; gap: 12px; }
@@ -192,6 +192,29 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 @keyframes airpulse { to { transform: scale(1.07); } }
 .pause-btn { pointer-events: auto; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 50% 24%, #fff6b0 0%, #ffd62e 40%, #f5a300 100%); border: 3px solid #12203f !important; display: grid; place-items: center; box-shadow: 0 4px 0 #0b1433; padding: 0; }
 .pause-btn::before { content: ""; width: 14px; height: 16px; border-left: 5px solid #d10022; border-right: 5px solid #d10022; box-sizing: border-box; }
+
+/* 0.14.0: the buttons are Blender renders (tools/blender/make_ui.py, after art sheet 21, set B): a plate that
+   stretches from its middle for the menu buttons, a domed round one for the touch and pause buttons. The rules
+   above still give the sizes, the lettering and a plain look to fall back on; these lay the pictures over them.
+   The older rules set `border` with !important, which also wipes border-image, hence the !important here.
+   The plate picture already leans, so the button itself no longer skews (a skewed, stretched picture shows hairlines
+   where its pieces meet); only what is written on it does.
+   --k is how far the 512 x 200 plate picture is scaled down for the button's height. */
+.btn { --k: 0.39; transform: none; background: none; box-shadow: none; border-image-source: url('../../assets/ui/ldn_ui_btn_plate_yellow.webp') !important; border-image-slice: 65 95 79 95 fill !important; border-image-width: calc(65px * var(--k)) calc(95px * var(--k)) calc(79px * var(--k)) !important; border-image-outset: calc(21px * var(--k)) calc(29px * var(--k)) calc(35px * var(--k)) !important; border-image-repeat: stretch !important; }
+.btn > * { transform: skewX(-9deg); }
+.btn::before { display: none; }
+.btn.primary { --k: 0.5; box-shadow: none; }
+.btn.small { --k: 0.33; box-shadow: none; }
+.btn:active, .btn.down { transform: translateY(3px); }
+.btn:active, .btn.down, .btn.danger { background: none; box-shadow: none; border-image-source: url('../../assets/ui/ldn_ui_btn_plate_red.webp') !important; }
+.tbtn, .pause-btn { position: relative; background: none; border-color: transparent !important; box-shadow: none; }
+.tbtn::before, .pause-btn::after { content: ""; position: absolute; inset: -14% -12.5% -11%; background: url('../../assets/ui/ldn_ui_btn_round_yellow.webp') center / 100% 100% no-repeat; pointer-events: none; }
+.tbtn > *, .pause-btn::before { position: relative; z-index: 1; }
+.tbtn { padding-bottom: 5px; }
+.tbtn.down { background: none; box-shadow: none; }
+.tbtn.down::before { background-image: url('../../assets/ui/ldn_ui_btn_round_red.webp'); }
+.tbtn.act.air { background: none; }
+.tbtn.act.air::before { background-image: url('../../assets/ui/ldn_ui_btn_round_orange.webp'); }
 
 .menu-foot { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
 .note { text-align: center; font-size: 11.5px; font-weight: 600; color: var(--soft); line-height: 1.4; }
@@ -233,7 +256,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
   .tbtn { width: 70px; height: 70px; font-size: 11px; } .tbtn svg { width: 30px; height: 25px; }
   .screen.menu { flex-direction: row; align-items: center; justify-content: space-between; padding-left: calc(28px + var(--sal)); padding-right: calc(22px + var(--sar)); background: linear-gradient(90deg, rgba(11, 18, 38, 0.55), rgba(11, 18, 38, 0) 40%, rgba(11, 18, 38, 0) 60%, rgba(11, 18, 38, 0.6)); }
   .menu-foot { max-width: 280px; gap: 8px; }
-  .btn { min-height: 42px; font-size: 14px; } .btn.primary { min-height: 56px; font-size: 26px; }
+  .btn { min-height: 42px; font-size: 14px; --k: 0.33; } .btn.primary { min-height: 56px; font-size: 26px; --k: 0.42; }
   .screen.menu .btn-row { flex-direction: row; } .screen.menu .btn-row .btn { flex: 1; font-size: 13px; }
   .hints { top: calc(58px + var(--sat)) !important; }
   .hint { flex-direction: row; gap: 10px; padding: 4px 14px; font-size: 14px; }

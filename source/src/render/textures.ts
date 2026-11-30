@@ -381,6 +381,7 @@ export function makeFacadeAtlas(): FacadeAtlas {
       const a0 = cells.get('arch0')!;
       ctx.drawImage(art.arches, a0[0], a0[1], a0[2] * 2, a0[3]);
       cells.set('arches', [a0[0], a0[1], a0[2] * 2, a0[3]]);
+      this.names.push('arches');
       // the bridge girder and its lettering
       const g = cells.get('girder')!;
       ctx.drawImage(art.girder, g[0], g[1], g[2], g[3]);

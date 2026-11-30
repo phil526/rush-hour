@@ -1,10 +1,15 @@
-// TEMPORARY placeholder art for the 0.2 features: power-up icons, the shouting
-// speech bubbles and the angry drivers who lean out of their windows.
-// The icons are drawn on a canvas (also used by the HUD); the drivers are
-// simple merged shapes. All of it is replaced by ChatGPT sheets and Blender
-// models later (see ASSET_MANIFEST.md).
+// The extras of the 0.2 features: power-up icons, the shouting speech bubbles and the angry drivers who lean out
+// of their windows. Since 0.14.0 the HUD's power-up pictures and the warning sign over a hole in the road are
+// Blender renders (tools/blender/make_ui.py). The speech bubbles and the temper mark are drawn here on a canvas,
+// after art sheet 18, because their words change. The code-drawn icons and merged-shape drivers further down
+// are the fall-backs for when a model or picture is missing (see ASSET_MANIFEST.md).
 
 import * as THREE from 'three';
+import iconRush from '../../assets/ui/ldn_ui_icon_rush.webp?url';
+import iconMagnet from '../../assets/ui/ldn_ui_icon_magnet.webp?url';
+import iconShield from '../../assets/ui/ldn_ui_icon_shield.webp?url';
+import iconDouble from '../../assets/ui/ldn_ui_icon_double.webp?url';
+import signHop from '../../assets/ui/ldn_ui_sign_hop.webp?url';
 import { GeoBuilder } from './geo';
 import { RiderModel, type RiderPose } from './RiderModel';
 
@@ -70,8 +75,12 @@ export function makePowerUpTexture(kind: string, colour: number): THREE.CanvasTe
   return t;
 }
 
-/** The same icon as an image for the HUD. */
+/** The four tokens as Blender renders (tools/blender/make_ui.py, 0.14.0): the pictures the HUD and How to play use. */
+const TOKEN_ART: Record<string, string> = { rush: iconRush, magnet: iconMagnet, shield: iconShield, double: iconDouble };
+
+/** The picture of a power-up for the HUD: the Blender render of its token, or the code-drawn icon if there is none. */
 export function powerUpIconUrl(kind: string, colour: number): string {
+  if (TOKEN_ART[kind]) return TOKEN_ART[kind];
   let u = iconUrls.get(kind);
   if (!u) { u = iconCanvas(kind, colour).toDataURL('image/png'); iconUrls.set(kind, u); }
   return u;
@@ -98,7 +107,8 @@ let hazardStripeTex: THREE.CanvasTexture | null = null;
 
 /**
  * The floating sign over a hole in the road (0.13.0): a red warning triangle with an exclamation mark, and under it
- * what to do about it. Code-made, TEMPORARY: a painted sign from an art sheet can replace it.
+ * what to do about it. Since 0.14.0 the picture is a Blender render (tools/blender/make_ui.py); the sign drawn
+ * here in code is what shows for the instant before that picture has loaded, or if it cannot be read.
  */
 export function makeHazardSignTexture(): THREE.CanvasTexture {
   if (hazardSignTex) return hazardSignTex;
@@ -123,9 +133,12 @@ export function makeHazardSignTexture(): THREE.CanvasTexture {
   g.fillStyle = '#ffc526'; g.fill(); g.lineWidth = 9; g.strokeStyle = '#12203f'; g.stroke();
   g.fillStyle = '#12203f'; g.font = 'italic 900 54px "Segoe UI", system-ui, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('HOP', 128, y + h / 2 + 3);
-  hazardSignTex = new THREE.CanvasTexture(c);
-  hazardSignTex.colorSpace = THREE.SRGBColorSpace;
-  return hazardSignTex;
+  const tex = hazardSignTex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const art = new Image();
+  art.onload = () => { tex.image = art; tex.needsUpdate = true; tex.userData.art = true; };
+  art.src = signHop;
+  return tex;
 }
 
 /** Yellow and black warning stripes, repeating every half metre, for the frame painted round a hole in the road. */
@@ -380,7 +393,8 @@ export function poseDriver(rig: DriverRig, gap: number, reach: number, time: num
   rig.arm.rotation.z = -0.25 + Math.sin(t) * 0.32 * o;
   rig.arm.rotation.x = Math.sin(t * 0.5 + 1) * 0.3 * o;
   rig.arm.position.y = 0.12 + Math.abs(Math.sin(t)) * 0.08;
-  const shout = smooth(reach * 0.72, reach * 0.55, gap) * (gap > -5 ? 1 : 0);
+  // the bubble shrinks away as the vehicle comes alongside: between the rider and the camera it filled the screen
+  const shout = smooth(reach * 0.72, reach * 0.55, gap) * smooth(3, 13, gap);
   const pop = shout * (1 + Math.sin(time * 22 + phase) * 0.06);
   rig.bubble.visible = shout > 0.02;
   // `bubble` below 1 is a smaller, lower bubble (the title screen, where they must not cover the logo)
