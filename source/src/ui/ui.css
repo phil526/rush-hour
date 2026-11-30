@@ -2,8 +2,9 @@
 :root {
   --navy: #12203f; --navy-2: #1c2f5c; --red: #e4002b; --red-2: #b80022; --gold: #ffc526; --green: #49d86a;
   --ink: #0b1226; --paper: #ffffff; --soft: rgba(255, 255, 255, 0.72);
-  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
-  --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+  /* the Android app shell (0.13.1) sets --safe-area-inset-* itself, for phones whose WebView gets env() wrong */
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px)); --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }
 html, body { margin: 0; height: 100%; background: #12203f; overflow: hidden; overscroll-behavior: none; }
 #app {

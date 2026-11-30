@@ -364,6 +364,19 @@ export class GameStateManager {
    * In Edge on Xbox the B button means "back" until the player chooses "Use game controls", and going back would
    * leave the game. One extra history entry absorbs it: the page stays, and B closes a panel or pauses instead.
    */
+  /**
+   * A phone's Back button or gesture, passed on by the Android app shell (0.13.1). Returns true when the game
+   * used it (paused the run, closed a panel, left a screen), false on the home screen with nothing open, where
+   * the shell lets the app drop into the background.
+   */
+  back(): boolean {
+    if (this.state === 'boot') return false;
+    if (this.state === 'playing') { this.pause(); return true; }
+    if (this.state === 'menu' && !this.ui.panelOpen) return false;
+    this.ui.padNav('back');
+    return true;
+  }
+
   private guardBack(): void {
     try {
       history.pushState({ rushHour: 1 }, '');

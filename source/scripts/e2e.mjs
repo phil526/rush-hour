@@ -867,6 +867,27 @@ if (section('Leaderboard (desktop keys, phone touch, controller)')) {
   await ctx.close();
 }
 
+if (section("The phone's Back button, for the Android app (phone)")) {
+  // 0.13.1: the Android app shell passes the phone's Back button to window.rushHourBack()
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await open(ctx, 'seed=5');
+  await until(page, () => window.__ldn.state === 'menu');
+  check('the page offers the app a Back handler', await G(page, () => typeof window.rushHourBack === 'function'));
+  check('on the home screen with nothing open it answers no, so the app can step aside', await G(page, () => window.rushHourBack() === false && window.__ldn.state === 'menu'));
+  await page.click('[data-a="board"]');
+  await until(page, () => window.__ldn.ui.panelOpen);
+  check('with the leaderboard open it closes it', await G(page, () => window.rushHourBack() === true && !window.__ldn.ui.panelOpen && window.__ldn.state === 'menu'));
+  await G(page, () => { window.__ldn.startRun(); window.__ldn.world.collisions.test = () => null; });
+  await until(page, () => window.__ldn.state === 'playing');
+  check('during a run it pauses', await G(page, () => window.rushHourBack() === true && window.__ldn.state === 'paused'));
+  check('on the pause screen it carries on', await G(page, () => window.rushHourBack() === true && window.__ldn.state === 'playing'));
+  await G(page, () => { const g = window.__ldn; g.world.score.score = 120; g.endRun(); });
+  await until(page, () => window.__ldn.state === 'gameover' && !window.__ldn.ui.over.classList.contains('locked'));
+  check('after a run it goes back to the home screen', await G(page, () => window.rushHourBack() === true && window.__ldn.state === 'menu'));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+}
+
 if (section('Controller and television layout (1920x1080, as Edge on an Xbox)')) {
   // the page itself: the loading message must come before the game's script, or the page is blank while it downloads
   const html = fs.readFileSync(file, 'utf8');

@@ -33,6 +33,8 @@ try {
     tv: params.has('tv'),
   });
   if (params.has('test')) (window as any).__ldn = game;
+  // the Android app shell calls this for the phone's Back button (see android/.../MainActivity.java)
+  (window as any).rushHourBack = () => game.back();
   // the game's own loading screen is up now: the page's first message (index.html) has done its job
   document.getElementById('preboot')?.remove();
   void game.boot();

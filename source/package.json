@@ -1,6 +1,6 @@
 {
   "name": "ldn-rush",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,9 @@
     "artifact": "node scripts/artifact.mjs"
   },
   "devDependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@types/three": "^0.170.0",
     "three": "^0.170.0",
     "tsx": "^4.19.0",

@@ -1,0 +1,17 @@
+{
+  "appId": "io.github.phil526.rushhour",
+  "appName": "Rush Hour",
+  "webDir": "dist",
+  "backgroundColor": "#12203f",
+  "android": {
+    "backgroundColor": "#12203f"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
