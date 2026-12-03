@@ -11,36 +11,38 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+// The models are packed with meshoptimizer (scripts/pack-models.sh); this unpacks them.
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GeoBuilder } from './geo';
 import { buildObstacle, buildVehicle } from './props';
-import obstacleKitUrl from '../../assets/models/ldn_kit_obstacles.glb?url';
-import pickupKitUrl from '../../assets/models/ldn_kit_pickups.glb?url';
-import bmxUrl from '../../assets/models/ldn_vehicle_bmx.glb?url';
-import riderUrl from '../../assets/models/ldn_character_rider.glb?url';
+import obstacleKitUrl from '../../assets/models/packed/ldn_kit_obstacles.glb?url';
+import pickupKitUrl from '../../assets/models/packed/ldn_kit_pickups.glb?url';
+import bmxUrl from '../../assets/models/packed/ldn_vehicle_bmx.glb?url';
+import riderUrl from '../../assets/models/packed/ldn_character_rider.glb?url';
 import riderTextureUrl from '../../assets/models/ldn_character_rider.jpg?url';
-import busUrl from '../../assets/models/ldn_vehicle_bus_doubledecker.glb?url';
-import taxiUrl from '../../assets/models/ldn_vehicle_taxi_black.glb?url';
-import vanUrl from '../../assets/models/ldn_vehicle_van_delivery.glb?url';
-import carUrl from '../../assets/models/ldn_vehicle_car_hatchback.glb?url';
-import streetKitUrl from '../../assets/models/ldn_kit_street.glb?url';
-import pedCommuterUrl from '../../assets/models/ldn_pedestrian_commuter.glb?url';
-import pedShopperUrl from '../../assets/models/ldn_pedestrian_shopper.glb?url';
-import pedTouristUrl from '../../assets/models/ldn_pedestrian_tourist.glb?url';
-import pedJoggerUrl from '../../assets/models/ldn_pedestrian_jogger.glb?url';
-import pedGrannyUrl from '../../assets/models/ldn_pedestrian_granny.glb?url';
-import pedBuilderUrl from '../../assets/models/ldn_pedestrian_builder.glb?url';
-import pedStudentUrl from '../../assets/models/ldn_pedestrian_student.glb?url';
-import pedChefUrl from '../../assets/models/ldn_pedestrian_chef.glb?url';
+import busUrl from '../../assets/models/packed/ldn_vehicle_bus_doubledecker.glb?url';
+import taxiUrl from '../../assets/models/packed/ldn_vehicle_taxi_black.glb?url';
+import vanUrl from '../../assets/models/packed/ldn_vehicle_van_delivery.glb?url';
+import carUrl from '../../assets/models/packed/ldn_vehicle_car_hatchback.glb?url';
+import streetKitUrl from '../../assets/models/packed/ldn_kit_street.glb?url';
+import pedCommuterUrl from '../../assets/models/packed/ldn_pedestrian_commuter.glb?url';
+import pedShopperUrl from '../../assets/models/packed/ldn_pedestrian_shopper.glb?url';
+import pedTouristUrl from '../../assets/models/packed/ldn_pedestrian_tourist.glb?url';
+import pedJoggerUrl from '../../assets/models/packed/ldn_pedestrian_jogger.glb?url';
+import pedGrannyUrl from '../../assets/models/packed/ldn_pedestrian_granny.glb?url';
+import pedBuilderUrl from '../../assets/models/packed/ldn_pedestrian_builder.glb?url';
+import pedStudentUrl from '../../assets/models/packed/ldn_pedestrian_student.glb?url';
+import pedChefUrl from '../../assets/models/packed/ldn_pedestrian_chef.glb?url';
 
 // The passenger who rides on the back pegs on the home screen. His files are optional: the game builds and
 // runs without them (no passenger is shown), so the model can be dropped in when it is ready.
-const passengerFiles = import.meta.glob('../../assets/models/ldn_character_passenger.{glb,jpg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const passengerFiles = import.meta.glob(['../../assets/models/packed/ldn_character_passenger.glb', '../../assets/models/ldn_character_passenger.jpg'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const passengerUrl = Object.entries(passengerFiles).find(([k]) => k.endsWith('.glb'))?.[1];
 const passengerTextureUrl = Object.entries(passengerFiles).find(([k]) => k.endsWith('.jpg'))?.[1];
 
 // The angry drivers who lean out of the taxi, van and bus windows. Optional in the same way: a vehicle whose
 // driver has no model file keeps the code-made driver.
-const driverFiles = import.meta.glob('../../assets/models/ldn_character_driver_*.{glb,jpg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const driverFiles = import.meta.glob(['../../assets/models/packed/ldn_character_driver_*.glb', '../../assets/models/ldn_character_driver_*.jpg'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const driverId = (kind: string) => `LDN_Character_Driver_${kind[0].toUpperCase()}${kind.slice(1)}`;
 /** The kinds of vehicle whose driver has a model in this build, in a fixed order. */
 export const DRIVER_KINDS: string[] = [];
@@ -135,7 +137,7 @@ export async function fetchBytes(url: string): Promise<ArrayBuffer> {
 }
 
 export class AssetManager {
-  private loader = new GLTFLoader();
+  private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private models = new Map<string, THREE.Object3D>();
   private pending = new Map<string, Promise<THREE.Object3D | null>>();
   private geometries = new Map<string, THREE.BufferGeometry>();
