@@ -14,7 +14,8 @@ import type { CollectableManager } from './CollectableManager';
 import type { DifficultyManager } from './DifficultyManager';
 import type { RoadPath } from './RoadPath';
 import type { TrafficManager } from './TrafficManager';
-import { AFTER_RAMP_IDS, FULL_CENTRE_IDS, FULL_KERB_IDS, GROUND_IDS, LOW_IDS, OBSTACLES, type ObstacleDef } from './obstacleDefs';
+import { AFTER_RAMP_IDS, DISTRICT_POOLS, GROUND_IDS, OBSTACLES, type ObstacleDef } from './obstacleDefs';
+import { BASCULE, DISTRICT_LENGTH, basculeAt, tunnelSpan, type DistrictId } from './districts';
 
 export interface Obstacle {
   id: number; def: ObstacleDef;
@@ -70,7 +71,15 @@ export class ObstacleManager {
   /** Bus stops planned since the last call. */
   takeStops(): number[] { const out = this.newStops; this.newStops = []; return out; }
 
-  reset(seed: number): void {
+  /** The district the ride starts in, or null for a street with no districts (the title screen's). */
+  private start: DistrictId | null = 'camden';
+  /** Tunnels and lifting bridges already dealt with, by how many districts into the ride. */
+  private tunnelsDone = -1;
+  private bridgesDone = -1;
+
+  reset(seed: number, start: DistrictId | null = 'camden'): void {
+    this.start = start;
+    this.tunnelsDone = -1; this.bridgesDone = -1;
     this.rng = new Rng(seed ^ 0x0b57ac1e);
     this.newStops = []; this.lastStop = -Infinity;
     this.active.length = 0;
@@ -115,15 +124,55 @@ export class ObstacleManager {
     const speedHere = this.difficulty.cruiseSpeed(s);
     const tier = this.difficulty.tier(s);
 
-    // keep zebra crossings clear of clutter
+    // ---- the places between and inside districts where no row may go (0.15.0)
+    const lap = Math.floor(s / DISTRICT_LENGTH);
+    if (this.start) {
+      // a tunnel: nothing on the road in it or just outside, only a line of coins to follow through the dark
+      const t = tunnelSpan(lap);
+      if (s > t.a - 22 && this.tunnelsDone < lap) {
+        this.tunnelsDone = lap;
+        const lanes = [1, 0, 1, 2, 1], sp = CFG.spawn.coinSpacing;
+        for (let i = 0; i < lanes.length; i++) for (let cs = t.a + 6 + i * 22; cs < t.a + 6 + i * 22 + 16; cs += sp) this.coins.add(cs, LANE_X[lanes[i]], CFG.spawn.coinHeight);
+        this.prevEnd = t.b;
+        this.cursor = t.b + 46;
+        return;
+      }
+      // the lifting bridge: a leaf in every lane going up, the gap, and a leaf in every lane coming down
+      const bs = basculeAt(lap, this.start);
+      if (bs >= 0 && s > bs - 60 && this.bridgesDone < lap) {
+        this.bridgesDone = lap;
+        for (let lane = 0; lane < 3; lane++) { this.place('leaf', bs, lane); this.place('leafDown', bs + BASCULE.leaf + BASCULE.gap, lane); }
+        // coins up the leaf and over the gap, along the flight of a rider who simply rides off the end
+        const g = CFG.player.gravity, vy = CFG.player.rampLaunch, v = Math.max(speedHere, CFG.player.rampMinSpeed);
+        for (let cs = bs - 12; cs < bs + BASCULE.leaf - 1; cs += CFG.spawn.coinSpacing) this.coins.add(cs, 0, CFG.spawn.coinHeight + Math.max(0, (cs - bs) / BASCULE.leaf) * BASCULE.rise);
+        for (let tt = 0.1; tt < 0.9; tt += 0.11) this.coins.add(bs + BASCULE.leaf + v * tt, 0, BASCULE.rise + vy * tt - 0.5 * g * tt * tt + 0.9);
+        // room to come down and look about: the flight is long at speed, and longer still in a rush
+        const air = (vy + Math.sqrt(vy * vy + 2 * g * BASCULE.rise)) / g;
+        const end = bs + BASCULE.leaf + Math.max(speedHere, CFG.player.rampMinSpeed) * CFG.speed.pedalFactor * air;
+        this.prevEnd = end;
+        this.cursor = end + Math.max(15, speedHere * this.difficulty.gapTime(s)) * 0.75;
+        return;
+      }
+    }
+
+    // keep zebra crossings (and Chinatown's lion dance) clear of clutter
     const chunk = this.path.chunkAt(s);
-    if (chunk.feature === 'zebra') {
+    if (chunk.feature === 'zebra' || chunk.feature === 'lion') {
       const zs = chunk.s0 + CFG.road.chunkLength / 2;
       if (s > zs - 18 && s < zs + 7) s = zs + 7;
     }
+    const pool = DISTRICT_POOLS[this.start ? chunk.district : 'camden'];
+    // no ramp may throw the rider into a tunnel mouth or onto the lifting bridge
+    const noRamp = !!this.start && (s > tunnelSpan(lap).a - 70 || (basculeAt(lap, this.start) >= 0 && s > basculeAt(lap, this.start) - 75 && s < basculeAt(lap, this.start)));
 
     const reserved = this.traffic.oncomingLaneReserved(s) || this.traffic.oncomingLaneReserved(s + 14);
     let pattern = this.pickPattern(tier).split('');
+    if (noRamp) pattern = pattern.map(c => (c === 'R' ? '.' : c));
+    // the South Bank is the trick stage: a ramp wherever a lane would otherwise be empty, most of the time
+    else if (this.start && chunk.district === 'southbank' && !pattern.includes('R') && pattern.filter(c => c === '.').length >= 2 && rng.chance(0.55)) {
+      const free = [0, 1, 2].filter(i => pattern[i] === '.' && !(reserved && i === 2));
+      if (free.length >= 2) pattern[rng.pick(free)] = 'R';
+    }
     if (reserved) {
       pattern[2] = '.';
       const ok = (c: string) => c !== 'F';
@@ -141,11 +190,11 @@ export class ObstacleManager {
       const sym = pattern[lane];
       if (sym === '.') continue;
       let id: string;
-      if (sym === 'L') id = rng.pick(LOW_IDS);
+      if (sym === 'L') id = rng.pick(pool.low);
       else if (sym === 'G') id = rng.pick(GROUND_IDS);
-      else if (sym === 'H') id = 'scaffold';
+      else if (sym === 'H') id = pool.high;
       else if (sym === 'R') id = 'ramp';
-      else id = lane === 1 ? rng.pick(FULL_CENTRE_IDS) : rng.pick(FULL_KERB_IDS);
+      else id = lane === 1 ? rng.pick(pool.centre) : rng.pick(pool.kerb);
       const ob = this.place(id, s, lane);
       row.cells[lane] = ob;
       row.end = Math.max(row.end, ob.sEnd);
@@ -169,7 +218,8 @@ export class ObstacleManager {
       const at = row.end + gap * 0.5, B = CFG.busStops;
       // every so often the puddle is the long one in the left-hand gutter beside a bus stop (no extra random
       // numbers are drawn for this, so every street is otherwise exactly as it was)
-      if (at > B.first && at - this.lastStop > B.minGap && gap > 24) { this.lastStop = at; this.newStops.push(this.place('gutter', at, 0).s); }
+      if (this.start && at > tunnelSpan(lap).a - 14 && at < tunnelSpan(lap).b + 10) { /* no puddles in a tunnel */ }
+      else if (at > B.first && at - this.lastStop > B.minGap && gap > 24) { this.lastStop = at; this.newStops.push(this.place('gutter', at, 0).s); }
       else this.place('puddle', at, lane);
     }
     this.cursor = row.end + gap;
@@ -258,6 +308,7 @@ export class ObstacleManager {
   }
 
   static rampHeight(ob: Obstacle, s: number): number {
-    return ((s - ob.sStart) / ob.def.length) * ob.def.yMax;
+    const t = Math.max(0, Math.min(1, (s - ob.sStart) / ob.def.length));
+    return (ob.def.down ? 1 - t : t) * ob.def.yMax;
   }
 }

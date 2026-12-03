@@ -32,14 +32,64 @@ const LOOKS: Record<PedestrianType, Look> = {
   builder: { coat: 0xff7a1a, legs: 0x2b3a55, skin: 0xc98d62, hair: 0x2a1c14, shoes: 0x8a6a3a, size: 1.24 },
   student: { coat: 0x2f6b3f, legs: 0x55585e, skin: 0x7a4a2b, hair: 0x17110d, shoes: 0x17181c, size: 1.00 },
   chef: { coat: 0xf2f2ee, legs: 0x4a4d55, skin: 0xe9b48c, hair: 0x2a1c14, shoes: 0x17181c, size: 1.22 },
+  // The districts after Camden (0.15.0). These four are made here in code: TEMPORARY, until they have Blender
+  // models like the eight above (see ASSET_MANIFEST.md).
+  banker: { coat: 0x1c2740, legs: 0x1c2740, skin: 0xf0c7a4, hair: 0x3a2a1c, shoes: 0x0e0f12, size: 1.22 },
+  statue: { coat: 0xb9bec8, legs: 0xa9aeb8, skin: 0xc9ced8, hair: 0x9aa0aa, shoes: 0x8e939c, size: 1.22 },
+  lion: { coat: 0xd8242c, legs: 0xf2c12e, skin: 0xf2c12e, hair: 0xffffff, shoes: 0x17181c, size: 1.25 },
+  drummer: { coat: 0xd8242c, legs: 0x17181c, skin: 0xe2b48a, hair: 0x17110d, shoes: 0x17181c, size: 1.16 },
 };
+/** What the lion of the lion dance says to a BMX. */
+export const LION_SHOUTS = ['ROAR!!', 'MIND THE LION!', 'GRRRR!', 'OI! DANCING HERE!'];
 
 const DARK = 0x17181c, WHITE = 0xfbf8f0, SILVER = 0xc9ccd4;
 
 interface Parts { body: THREE.BufferGeometry; leg: THREE.BufferGeometry; armL: THREE.BufferGeometry; armR: THREE.BufferGeometry; }
 const cache = new Map<PedestrianType, Parts>();
 
+/** The lion of the lion dance: a great painted head, a long fringed cloth, and the two dancers' legs under it. */
+function buildLionParts(): Parts & { hind: THREE.BufferGeometry } {
+  const RED = 0xd8242c, GOLD = 0xf2c12e, GREEN = 0x2f9b57, FUR = 0xfff4d6;
+  const b = new GeoBuilder();
+  // the head, held high by the front dancer
+  b.ell(0.46, 0.4, 0.44, 0, 1.55, -0.3, RED, 0, 0, 0, 2, 0.12);
+  b.ell(0.4, 0.2, 0.3, 0, 1.3, -0.5, GOLD, 0.2, 0, 0, 2);                                       // muzzle
+  b.ell(0.34, 0.1, 0.24, 0, 1.13, -0.42, RED, 0.3, 0, 0, 1);                                    // lower jaw
+  b.box(0.5, 0.07, 0.05, 0, 1.2, -0.66, WHITE);                                                 // teeth
+  b.ell(0.1, 0.07, 0.06, 0, 1.38, -0.79, 0x17181c, 0, 0, 0, 1);                                 // nose
+  for (const sx of [-1, 1]) {
+    b.ball(0.13, sx * 0.21, 1.66, -0.62, WHITE, 1, 2);
+    b.ball(0.065, sx * 0.21, 1.66, -0.735, 0x17181c, 1, 1);
+    b.ell(0.17, 0.045, 0.06, sx * 0.21, 1.83, -0.62, GREEN, 0, 0, sx * -0.35, 1);               // brows
+    b.ell(0.1, 0.16, 0.05, sx * 0.4, 1.9, -0.2, GOLD, 0, 0, sx * -0.4, 1);                      // ears
+    for (let i = 0; i < 4; i++) b.ball(0.07, sx * (0.18 + i * 0.09), 1.06 - i * 0.03, -0.5 + i * 0.07, FUR, 1, 1);   // beard
+  }
+  b.cyl(0.03, 0.06, 0.3, 0, 2.02, -0.28, GOLD, 8);                                              // horn
+  b.ball(0.09, 0, 2.2, -0.28, RED, 1, 1);
+  for (let i = 0; i < 9; i++) b.ball(0.085, Math.cos(i * 0.7) * 0.42, 1.92 - Math.abs(i - 4) * 0.035, -0.12 + Math.sin(i * 0.7) * 0.05, FUR, 1, 1);  // mane
+  // the cloth, back to the second dancer: scales of red and gold, with a white fringe along the bottom
+  for (let i = 0; i < 7; i++) {
+    const z = 0.2 + i * 0.36, y = 1.34 - Math.sin((i / 6) * Math.PI) * 0.16 - i * 0.03;
+    b.ell(0.42 - i * 0.012, 0.3, 0.26, 0, y, z, i % 2 ? GOLD : RED, 0, 0, 0, 2, 0.1);
+    for (const sx of [-1, 1]) b.ell(0.05, 0.11, 0.2, sx * 0.4, y - 0.3, z, FUR, 0, 0, 0, 1);
+    b.ell(0.1, 0.06, 0.12, 0, y + 0.3, z, GREEN, 0, 0, 0, 1);                                   // the ridge down its back
+  }
+  b.ell(0.07, 0.07, 0.3, 0, 1.3, 2.75, GOLD, -0.5, 0, 0, 1);                                    // tail
+  b.ball(0.12, 0, 1.45, 2.98, FUR, 1, 1);
+  // the dancers' legs: yellow trousers with a fringe at the ankle
+  const lg = new GeoBuilder();
+  lg.cyl(0.095, 0.08, 0.72, 0, -0.36, 0, GOLD, 8);
+  lg.ball(0.095, 0, 0, 0, GOLD, 1, 1);
+  lg.cyl(0.11, 0.11, 0.07, 0, -0.68, 0, FUR, 8);
+  lg.ell(0.075, 0.05, 0.14, 0, -0.78, -0.045, 0x17181c, 0, 0, 0, 1);
+  const none = new GeoBuilder();
+  none.box(0.01, 0.01, 0.01, 0, 0, 0, RED);
+  const leg = lg.build();
+  return { body: b.build(), leg, armL: none.build(), armR: none.build(), hind: leg };
+}
+
 function build(type: PedestrianType): Parts {
+  if (type === 'lion') return buildLionParts();
   const L = LOOKS[type];
   const skinD = new THREE.Color(L.skin).multiplyScalar(0.8).getHex();
   const b = new GeoBuilder();
@@ -92,6 +142,28 @@ function build(type: PedestrianType): Parts {
     b.ell(0.2, 0.014, 0.23, 0, hy + 0.06, -0.03, 0xffd21a, 0, 0, 0, 1);
     for (const y of [1.08, 1.26]) b.ell(0.225, 0.022, 0.16, 0, y, 0, SILVER, 0, 0, 0, 1);           // hi-vis bands
     b.ell(0.1, 0.05, 0.03, 0, hy - 0.115, -0.14, L.hair, 0, 0, 0, 1);                               // beard
+  } else if (type === 'banker') {
+    b.ball(0.175, 0, hy + 0.045, 0.02, L.hair, 0.8, 2);
+    b.cyl(0.255, 0.255, 0.022, 0, hy + 0.125, 0, 0x121318, 14);                                     // bowler hat
+    b.ball(0.172, 0, hy + 0.135, 0, 0x121318, 0.88, 2);
+    b.box(0.05, 0.22, 0.02, 0, 1.24, -0.15, 0xc62828, 0, -0.1);                                     // tie
+    b.box(0.14, 0.06, 0.02, 0, 1.38, -0.125, WHITE);                                                // collar
+    b.box(0.06, 0.035, 0.02, -0.12, 1.3, -0.14, WHITE);                                             // pocket square
+    b.cyl(0.012, 0.012, 0.8, 0.3, 0.7, 0.05, 0x121318, 6);                                          // rolled umbrella
+    b.cyl(0.02, 0.012, 0.07, 0.3, 1.12, 0.05, 0x8a5a3a, 6);
+  } else if (type === 'statue') {
+    b.cyl(0.14, 0.15, 0.3, 0, hy + 0.25, 0, L.hair, 12);                                            // top hat
+    b.cyl(0.24, 0.24, 0.02, 0, hy + 0.11, 0, L.hair, 14);
+    b.ell(0.085, 0.022, 0.03, 0, hy - 0.05, -0.16, L.hair, 0, 0, 0, 1);                             // moustache
+    b.box(0.13, 0.06, 0.02, 0, 1.38, -0.125, 0xd9dde6);                                             // wing collar
+    b.ell(0.2, 0.36, 0.06, 0, 1.0, 0.12, L.coat, 0, 0, 0, 1);                                       // coat tails
+  } else if (type === 'drummer') {
+    b.ball(0.178, 0, hy + 0.045, 0.02, L.hair, 0.82, 2);
+    b.ell(0.2, 0.03, 0.2, 0, hy + 0.1, 0, 0xf2c12e, 0, 0, 0, 1);                                    // headband
+    b.ell(0.23, 0.04, 0.16, 0, 0.98, 0, 0xf2c12e, 0, 0, 0, 1);                                      // sash
+    b.cyl(0.3, 0.3, 0.34, 0, 0.98, -0.4, 0xb3202a, 14);                                             // the drum, slung in front
+    b.cyl(0.305, 0.305, 0.03, 0, 1.16, -0.4, 0xf4e9cf, 14);
+    for (let i = 0; i < 8; i++) b.ball(0.022, Math.cos(i * 0.785) * 0.3, 1.1, -0.4 + Math.sin(i * 0.785) * 0.3, 0xf2c12e, 1, 0);
   } else if (type === 'student') {
     b.ball(0.178, 0, hy + 0.045, 0.02, L.hair, 0.82, 2);
     for (let i = 0; i < 7; i++) b.ball(0.045, Math.cos(i * 0.9) * 0.1, hy + 0.17, Math.sin(i * 0.9) * 0.1, L.hair, 1, 1);  // curls
@@ -120,8 +192,12 @@ function build(type: PedestrianType): Parts {
     g.ball(0.07, 0, 0, 0, L.coat, 1, 1);
     g.ell(0.062, 0.066, 0.06, 0, -0.55, 0, L.skin, 0, 0, 0, 1);                                     // fist
     for (let i = 0; i < 4; i++) g.ball(0.02, 0, -0.6, -0.04 + i * 0.027, L.skin, 1, 0);              // knuckles
+    if (!carry && type === 'drummer') g.cyl(0.014, 0.014, 0.34, 0, -0.62, -0.16, 0xe8d28a, 6, Math.PI / 2);
     if (!carry) return g.build();
     if (type === 'commuter') { g.box(0.09, 0.26, 0.38, 0, -0.76, 0, 0x6b4423); g.box(0.095, 0.03, 0.1, 0, -0.62, 0, DARK); }
+    else if (type === 'banker') { g.cyl(0.055, 0.045, 0.15, 0, -0.64, -0.05, WHITE, 10); g.cyl(0.058, 0.058, 0.025, 0, -0.56, -0.05, 0x6b4423, 10); g.cyl(0.057, 0.05, 0.06, 0, -0.65, -0.05, 0x2f6b3f, 10); }   // a takeaway coffee
+    else if (type === 'statue') { g.cyl(0.014, 0.014, 0.85, 0, -0.95, -0.03, 0xd9dde6, 6); g.ball(0.035, 0, -0.52, -0.03, 0xd9dde6, 1, 1); }   // a silver cane
+    else if (type === 'drummer') { g.cyl(0.014, 0.014, 0.34, 0, -0.62, -0.16, 0xe8d28a, 6, Math.PI / 2); }                              // a drumstick
     else if (type === 'shopper') {
       g.box(0.12, 0.3, 0.3, -0.02, -0.8, 0.02, WHITE); g.box(0.125, 0.08, 0.305, -0.02, -0.82, 0.02, 0xc62828);
       g.box(0.1, 0.24, 0.24, 0.06, -0.78, -0.12, 0xffd21a);
@@ -187,6 +263,8 @@ export function makePedestrian(type: PedestrianType, material: THREE.Material, a
     root.add(body);
     legs = [add(parts.leg, root, -0.1, 0.84), add(parts.leg, root, 0.1, 0.84)];
     arms = [add(parts.armL, body, -0.28, 1.37), add(parts.armR, body, 0.28, 1.37)];
+    // the lion has a second dancer at the back
+    if (type === 'lion') legs.push(add(parts.leg, root, -0.1, 0.84, 2.1), add(parts.leg, root, 0.1, 0.84, 2.1));
   }
   const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeBubbleTexture(PED_SHOUTS[0]), transparent: true, depthWrite: false }));
   bubble.material.depthTest = false;      // a comic bubble is never hidden behind anything
@@ -206,7 +284,7 @@ export function makePedestrian(type: PedestrianType, material: THREE.Material, a
 /** Give a pooled rig to a new person: their line, and no leftover pose. */
 export function startPedestrian(rig: PedRig, q: Pedestrian): void {
   const mat = rig.bubble.material as THREE.SpriteMaterial;
-  mat.map = makeBubbleTexture(q.stop !== undefined ? SOAK_SHOUTS[q.shout % SOAK_SHOUTS.length] : PED_SHOUTS[q.shout % PED_SHOUTS.length]);
+  mat.map = makeBubbleTexture(q.type === 'lion' ? LION_SHOUTS[q.shout % LION_SHOUTS.length] : q.stop !== undefined ? SOAK_SHOUTS[q.shout % SOAK_SHOUTS.length] : PED_SHOUTS[q.shout % PED_SHOUTS.length]);
   mat.needsUpdate = true;
   rig.yaw = q.stop !== undefined ? QUEUE_YAW : q.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
   rig.stride = 0; rig.raise = 0; rig.pop = 0; rig.fury = 0;
@@ -257,6 +335,32 @@ export function posePedestrian(rig: PedRig, q: Pedestrian, heading: number, time
   rig.arms[1].rotation.z = rig.raise * (-0.25 + Math.sin(t * 0.5) * 0.16);
   rig.arms[0].rotation.x = swing * 0.6 * (1 - up) * (1 - fury) + up * 2.7 + (1 - up) * fury * (1.75 + Math.sin(t + 1.6) * 0.5);
   rig.arms[0].rotation.z = up * 0.45 + (1 - up) * fury * 0.3;
+
+  // ---- the districts' own people (0.15.0)
+  if (q.type === 'statue' && q.state === 'wait') {
+    // a living statue: dead still, one hand to the brim of his hat, until he steps off his box
+    rig.legs[0].rotation.x = 0; rig.legs[1].rotation.x = 0;
+    rig.arms[1].rotation.x = 2.5; rig.arms[1].rotation.z = -0.55;
+    rig.arms[0].rotation.x = 0.25; rig.arms[0].rotation.z = 0;
+    rig.body.rotation.set(0, 0, 0); rig.body.position.y = 0;
+    rig.root.rotation.y = -heading + (q.x < 0 ? -Math.PI / 2 : Math.PI / 2) + 0.5;
+  } else if (q.type === 'drummer') {
+    // beating the drum, turned to the street
+    const beat = time * 9 + q.id;
+    rig.arms[0].rotation.x = 0.9 + Math.max(0, Math.sin(beat)) * 0.7; rig.arms[0].rotation.z = 0.25;
+    rig.arms[1].rotation.x = 0.9 + Math.max(0, -Math.sin(beat)) * 0.7; rig.arms[1].rotation.z = -0.25;
+    rig.body.position.y = Math.abs(Math.sin(beat * 0.5)) * 0.03;
+    rig.root.rotation.y = -heading + (q.x < 0 ? -Math.PI / 2 : Math.PI / 2);
+  } else if (q.type === 'lion') {
+    // the dance: the head tosses and dips, the whole animal bounces, and the back legs keep step
+    const beat = time * 7 + q.id;
+    const lively = q.state === 'wait' ? 0.45 : 1;
+    rig.body.position.y = Math.abs(Math.sin(beat * 0.5)) * 0.16 * lively;
+    rig.body.rotation.z = Math.sin(beat * 0.5) * 0.14 * lively;
+    rig.body.rotation.x = Math.sin(beat * 0.25) * 0.1 * lively - fury * 0.12;
+    if (rig.legs[2]) { rig.legs[2].rotation.x = -rig.legs[0].rotation.x; rig.legs[3].rotation.x = -rig.legs[1].rotation.x; }
+    if (!moving) for (let i = 0; i < rig.legs.length; i++) rig.legs[i].rotation.x += Math.sin(beat + i * 1.6) * 0.3 * lively;
+  }
 
   // the temper mark by the head, throbbing
   rig.anger.visible = rig.raise > 0.3;

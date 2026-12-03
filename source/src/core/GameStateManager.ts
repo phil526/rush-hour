@@ -13,6 +13,8 @@ import { CyclistView } from '../render/CyclistView';
 import { Effects } from '../render/Effects';
 import { EntityViews } from '../render/EntityViews';
 import { Renderer } from '../render/Renderer';
+import { DistrictDirector } from '../render/DistrictDirector';
+import { DISTRICTS, DISTRICT_ORDER, type DistrictId } from '../world/districts';
 import { RoadView } from '../render/RoadView';
 import { UIManager } from '../ui/UIManager';
 import { botInput } from '../world/Bot';
@@ -37,6 +39,7 @@ export interface GameOptions {
   fps: boolean;
   tv?: boolean;         // the television layout, as on an Xbox
   art?: boolean;        // false = keep the code-drawn street (`?noart`); otherwise the painted art sheets
+  district?: string;    // start in this district whether or not it has been reached (`?district=city`), for testing
 }
 
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0 };
@@ -56,6 +59,8 @@ export class GameStateManager {
   readonly perf: PerformanceManager;
   readonly camera: CameraController;
   private road: RoadView;
+  /** Runs the changeover from one district to the next (0.15.0). */
+  readonly director: DistrictDirector;
   private entities: EntityViews;
   private cyclist: CyclistView;
   private anim = new AnimationManager();
@@ -86,6 +91,7 @@ export class GameStateManager {
     const m = this.renderer.materials, t = this.renderer.textures;
     this.assets = new AssetManager(m.prop, m.paint, m.puddle);
     this.road = new RoadView(m, t.atlas);
+    this.director = new DistrictDirector(this.renderer, this.road);
     this.entities = new EntityViews(this.assets, m, t);
     this.cyclist = new CyclistView(m.paint, t.flag);
     this.effects = new Effects(t);
@@ -113,6 +119,7 @@ export class GameStateManager {
       resetProgress: () => { this.save.reset(); },
       click: () => { this.audio.unlock(); this.audio.click(); },
       logoIn: () => this.audio.logoSting(),
+      district: () => { void this.changeStart(); },
     });
     this.ui.showFps = opts.fps;
     // a console's browser on a television (0.12.0): a bigger interface kept inside the screen's safe area, a
@@ -152,8 +159,11 @@ export class GameStateManager {
     // the painted art sheets go over the code-drawn street before it is built (`?noart` leaves the code-drawn one)
     const art = this.opts.art === false ? null : await loadSheetArt();
     if (art) this.renderer.applyArt(art);
-    this.road.prewarm();
-    this.world.reset(this.opts.seed ?? 7, 'attract');
+    // the district the ride starts in: its pictures are loaded before its street is built
+    const start = this.startDistrict;
+    await this.director.hold(start);
+    this.road.prewarm(start);
+    this.world.reset(this.opts.seed ?? 7, 'attract', start);
     this.entities.rebuild();
     this.applyBike();
     // the rider's 3D model replaces the code-made placeholder as soon as its picture has loaded
@@ -175,11 +185,25 @@ export class GameStateManager {
     if (this.opts.autostart) this.startRun();
   }
 
+  /** The district a ride starts in: the one chosen on the home screen (or `?district=` when testing). */
+  get startDistrict(): DistrictId {
+    const forced = this.opts.district as DistrictId | undefined;
+    if (forced && DISTRICT_ORDER.includes(forced)) return forced;
+    return this.save.startDistrict as DistrictId;
+  }
+
+  /** Another district was chosen on the home screen: fetch its pictures, then put the title street there. */
+  private async changeStart(): Promise<void> {
+    const start = this.startDistrict;
+    await this.director.hold(start);
+    if (this.state === 'menu' && this.startDistrict === start) this.world.reset(this.opts.seed ?? 7, 'attract', start);
+  }
+
   // ------------------------------------------------------------------ states
   startRun(): void {
     this.runs++;
     this.runSeed = this.opts.seed ?? ((Date.now() ^ (this.runs * 7919)) >>> 0) % 1000000 + 1;
-    this.world.reset(this.runSeed, 'run');
+    this.world.reset(this.runSeed, 'run', this.startDistrict);
     this.effects.clearMarks(); this.markOn = false;
     this.anim.reset();
     this.camera.menuMode = false;
@@ -220,7 +244,7 @@ export class GameStateManager {
 
   toMenu(): void {
     this.input.enabled = false;
-    this.world.reset(this.opts.seed ?? 7, 'attract');
+    this.world.reset(this.opts.seed ?? 7, 'attract', this.startDistrict);
     this.anim.reset();
     this.camera.menuMode = true;
     this.state = 'menu';
@@ -260,7 +284,7 @@ export class GameStateManager {
     if (q !== this.renderer.quality) this.renderer.setQuality(q);
     this.effects.enabled = true;
     const models = this.opts.models ?? s.models;
-    if (models !== this.assets.useModels) { this.assets.useModels = models; this.entities.rebuild(); this.road.rebuild(); this.road.prewarm(); this.applyBike(); }
+    if (models !== this.assets.useModels) { this.assets.useModels = models; this.entities.rebuild(); this.road.rebuild(); this.road.prewarm(this.director.district); this.applyBike(); }
     this.cyclist.useModel = models;
   }
 
@@ -352,6 +376,21 @@ export class GameStateManager {
     ev.on('pedShout', e => a.shout(e.count));
     ev.on('whoosh', e => a.whoosh(e.big));
     ev.on('runEnd', () => this.endRun());
+    // ---- districts (0.15.0)
+    ev.on('district', e => {
+      const def = DISTRICTS[e.id as DistrictId];
+      const fresh = this.save.unlockDistrict(e.id);
+      this.ui.banner(def.name, def.tagline, fresh);
+      this.ui.popup(`${def.name}  +${e.points}`, 'good');
+      a.arrive();
+    });
+    ev.on('bridgeJump', () => { a.whoosh(true); this.camera.jolt(0.12); });
+    ev.on('flock', e => {
+      a.flutter();
+      at(e.s, e.x, 0.6);
+      fx.burst(pose.x, pose.y, pose.z, 0xdfe3ea, 14, 3.2, 3.4, 0.8);
+    });
+    ev.on('courier', () => a.bell());
   }
 
   // ------------------------------------------------------------------ loop
@@ -417,6 +456,8 @@ export class GameStateManager {
       if (this.state === 'playing') this.announce();
 
       // ---- views follow the simulation
+      this.director.update(w);
+      this.entities.limitS = this.director.limitS;
       this.road.sync(w);
       this.entities.sync(w, this.clock);
       w.path.pose(p.s, p.x, p.y, pose);

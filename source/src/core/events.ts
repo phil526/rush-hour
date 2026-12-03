@@ -28,8 +28,16 @@ export interface GameEvents {
   whoosh: { big: boolean };
   pedShout: { s: number; count: number };
   crossing: { s: number; people: number; gaveWay: boolean };
+  /** The rider has come out of a tunnel into the next district (0.15.0). `lap` is how many districts into the ride. */
+  district: { id: string; lap: number; points: number };
+  /** Over the gap of the lifting bridge. */
+  bridgeJump: { points: number };
+  /** Pigeons on the road have gone up in front of the bike. */
+  flock: { s: number; x: number };
   /** A bus queue has been soaked from the puddle at their stop. `x` is where they stand. */
-  soak: { s: number; x: number; count: number; from: number };
+  soak: { s: number; x: number; count: number; from: number; kind?: string };
+  /** A courier has been left behind (the City). */
+  courier: { points: number };
 }
 
 type Handler<T> = (payload: T) => void;

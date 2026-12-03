@@ -57,7 +57,7 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Bicycle tricks | Part: barspin, tailwhip, 360 spin; automatic backflip, superman and front flip off ramps (0.7.0). Wheelie, manual and 180 not started |
 | Combo system | Done |
 | Power-ups | Done in 0.2.0, brought forward at Philip's request: Rush, Magnet, Shield, x2. Slow motion not started |
-| District progression | Groundwork only (coin wallet and unlock tables in the save) |
+| District progression | **Part, 0.15.0**: four districts in one ride (Camden, The City, South Bank, Soho), a tunnel between each, each unlocked by reaching it, a "Start in" button on the home screen. Three more approved for the second batch: Notting Hill carnival, Westminster and the royal parks, Docklands. Most of the new districts' art is temporary |
 | Character customisation | Not started |
 | Bicycle garage | Not started |
 | Challenges and unlocks | Not started |
@@ -73,6 +73,16 @@ Done = built and covered by a test. Part = built in a simple form. Not started
 | Bug fixing | Ongoing |
 | Deployment | Claude artifact and GitHub Pages published |
 | Xbox (Edge browser), controller, television | Part (0.12.0): controller play and menus, television layout, loading message. Not tried on a real console |
+
+## Done in 0.15.0: "Three more stages, joined into one ride"
+
+Philip asked for three more stages, then approved all six ideas in two
+batches. Batch one: the district system (one endless ride, a tunnel about
+every kilometre, the pictures repainted in the dark of the tunnel, districts
+unlocked by reaching them) and The City at 8:59 AM, South Bank to Tower
+Bridge at sunset, and Soho and Chinatown at night, each with its own people,
+obstacles and set piece. Two of nine art sheets are in; the rest is
+temporary. Batch two waits for him to play this one.
 
 ## Done in 0.14.0: "Temporary art replaced; an Android test build"
 

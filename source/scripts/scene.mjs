@@ -49,6 +49,22 @@ const SCENES = {
   ...Object.fromEntries(['highstreet', 'lock', 'terrace', 'canal', 'market'].map(t => ['street-' + t, {
     setup: new Function('w', `const step = w.step.bind(w); w.step = (dt, i) => { w.road.theme = '${t}'; w.road.themeLeft = 9; step(dt, i); if (w.path.chunkAt(w.player.s + 4).theme !== '${t}') { step(dt, i); step(dt, i); step(dt, i); } };`),
     when: new Function('w', `const c = w.path.chunkAt(w.player.s + 4), d = w.path.chunkAt(w.player.s + 60); return w.player.s > 40 && c.theme === '${t}' && d.theme === '${t}' && w.player.s - c.s0 > 6;`) }])),
+  // 0.15.0: the districts. `at` freezes at AT metres (nothing can hurt the rider on the way); use QUERY=district=city to start elsewhere.
+  at: { setup: w => { w.collisions.test = () => null; }, when: new Function('w', `return w.player.s > ${+(process.env.AT || 120)};`) },
+  // the same, pedalling flat out all the way (much quicker to reach a far place)
+  atFast: { setup: w => { w.collisions.test = () => null; w.difficulty.cruiseSpeed = () => 34; }, when: new Function('w', `return w.player.s > ${+(process.env.AT || 120)};`) },
+  bridgeJump: { setup: w => { w.collisions.test = () => null; w.difficulty.cruiseSpeed = () => 30; const st = w.player.step.bind(w.player); w.player.step = (dt, i, c) => st(dt, { ...i, jump: false, crouch: false, brake: false }, c); }, when: w => !w.player.grounded && w.player.fromRamp && w.player.y > 2.6 && w.path.chunkAt(w.player.s).theme === 'crossing' },
+  lion: { setup: w => { w.collisions.test = () => null; w.difficulty.cruiseSpeed = () => 30; }, when: w => w.pedestrians.pedestrians.some(q => q.type === 'lion' && q.s - w.player.s < 24 && q.s - w.player.s > 14) },
+  courier: { setup: w => { w.collisions.test = () => null; }, when: w => w.life.couriers.some(c => c.state === 'race' && c.timer < 2.6) },
+  pigeons: { setup: w => { w.collisions.test = () => null; }, when: w => w.life.flocks.some(f => f.up > 0.35 && f.up < 0.6) },
+  bankers: { setup: w => { w.collisions.test = () => null; }, when: w => w.pedestrians.stops.some(st => st.kind === 'bankers' && st.s - w.player.s < 15 && st.s - w.player.s > 11) },
+  dasher: { setup: w => { w.collisions.test = () => null; }, when: w => w.pedestrians.pedestrians.some(q => q.type === 'banker' && q.state !== 'queue' && q.state !== 'wait' && q.s - w.player.s < 16 && q.s - w.player.s > 9) },
+  statue: { setup: w => { w.collisions.test = () => null; }, when: w => w.pedestrians.pedestrians.some(q => q.type === 'statue' && q.s - w.player.s < 13 && q.s - w.player.s > 8) },
+  load: { setup: w => { w.collisions.test = () => null; }, when: w => w.obstacles.active.some(o => o.def.id === 'load' && o.s - w.player.s < 17 && o.s - w.player.s > 11) },
+  // passing under a crane's load in its own lane (the rider is put there): just under it, and as the camera reaches it
+  loadUnder: { setup: w => { w.collisions.test = () => null; }, when: w => { const p = w.player, o = w.obstacles.active.find(o => o.def.id === 'load' && o.s - p.s < 25 && p.s - o.s < 8); if (o) { p.lane = o.lane; p.x = o.x; } return !!o && p.s - o.s > 0.2; } },
+  loadPast: { setup: w => { w.collisions.test = () => null; }, when: w => { const p = w.player, o = w.obstacles.active.find(o => o.def.id === 'load' && o.s - p.s < 25 && p.s - o.s < 8); if (o) { p.lane = o.lane; p.x = o.x; } return !!o && p.s - o.s > 4.0; } },
+  pedicab: { setup: w => { w.collisions.test = () => null; }, when: w => w.obstacles.active.some(o => o.def.id === 'pedicab' && o.s - w.player.s < 13 && o.s - w.player.s > 8) },
   'street-bridge': { setup: w => {}, when: w => { const c = w.path.chunkAt(w.player.s + 26); return c.feature === 'bridge' && w.player.s + 26 - c.s0 > 18; } },
 };
 const sc = SCENES[scene];
@@ -59,7 +75,7 @@ const page = await browser.newPage({ viewport: { width: +W, height: +H }, device
 const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
-await page.goto(`http://localhost:${server.address().port}/?test&autostart&bot&seed=${process.env.SEED || 5}`);
+await page.goto(`http://localhost:${server.address().port}/?test&autostart&bot&seed=${process.env.SEED || 5}${process.env.QUERY ? '&' + process.env.QUERY : ''}`);
 await page.waitForFunction(() => window.__ldn && window.__ldn.state === 'playing', null, { timeout: 30000 });
 // HOLD=n: after the moment is reached, draw n more frames and then stop the picture dead (the page's animations too),
 // so short-lived things such as water, sparks and the points pop-up are still there when the screenshot is taken.
@@ -79,7 +95,7 @@ try { await page.waitForFunction(() => window.__ldn.world.__frozen, null, { time
 await page.waitForTimeout(+(process.env.SETTLE || 900));
 await page.evaluate(() => { const f = document.querySelector('.fps'); if (f) f.style.display = 'none'; });
 fs.mkdirSync('shots', { recursive: true });
-await page.screenshot({ path: `shots/scene-${scene}.png` });
-const info = await page.evaluate(() => { const g = window.__ldn; return { s: Math.round(g.world.player.s), speed: g.world.player.speed.toFixed(1), hearts: g.world.player.hearts, err: g.lastError, calls: g.perf.drawCalls, tris: g.perf.triangles }; });
+await page.screenshot({ path: `shots/scene-${process.env.NAME || scene}.png` });
+const info = await page.evaluate(() => { const g = window.__ldn; return { s: Math.round(g.world.player.s), speed: g.world.player.speed.toFixed(1), hearts: g.world.player.hearts, district: g.world.district, lap: g.world.lap, painted: g.renderer.district, err: g.lastError, calls: g.perf.drawCalls, tris: g.perf.triangles }; });
 console.log(scene, ok ? 'reached' : 'TIMED OUT', JSON.stringify(info), errors.length ? '\nERRORS:\n' + errors.join('\n') : '');
 await browser.close(); server.close();

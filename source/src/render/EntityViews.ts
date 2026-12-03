@@ -48,6 +48,14 @@ export class EntityViews {
   private pickupViews = new Map<number, View>();
   private pedViews = new Map<number, View>();
   private stopViews = new Map<number, View>();
+  private courierViews = new Map<number, View>();
+  private flockViews = new Map<number, View>();
+  private birdGeo: THREE.BufferGeometry[] | null = null;
+  /**
+   * Nothing beyond this track distance is drawn (0.15.0): the far end of the tunnel ahead, until the street's
+   * pictures have been repainted for the district beyond it. The game sets it every frame.
+   */
+  limitS = Infinity;
   private iconTex = new Map<string, THREE.Texture>();
   private beamTex = makeBeamTexture();
   /** Warning paint round the holes in the road (0.13.0): one material, one frame per kind of hole. */
@@ -126,7 +134,7 @@ export class EntityViews {
   }
 
   rebuild(): void {
-    for (const views of [this.obstacleViews, this.vehicleViews, this.pedViews]) {
+    for (const views of [this.obstacleViews, this.vehicleViews, this.pedViews, this.courierViews, this.flockViews, this.stopViews]) {
       for (const [, view] of views) this.group.remove(view.obj);
       views.clear();
     }
@@ -175,18 +183,22 @@ export class EntityViews {
       this.pedViews.clear();
       for (const [, view] of this.stopViews) this.release(view);
       this.stopViews.clear();
+      for (const [, view] of this.courierViews) this.release(view);
+      this.courierViews.clear();
+      for (const [, view] of this.flockViews) this.release(view);
+      this.flockViews.clear();
       for (const f of this.flying) { f.view.obj.rotation.x = 0; f.view.obj.rotation.z = 0; this.release(f.view); }
       this.flying.length = 0;
       this.obstacleViews.clear(); this.vehicleViews.clear(); this.pickupViews.clear();
     }
     const path = world.path;
     const riderS = world.player.s;
-    const maxS = world.player.s + 285;
+    const maxS = Math.min(world.player.s + 285, this.limitS);
     let nShadow = 0;
 
     // ---- static obstacles
     for (const ob of world.obstacles.active) {
-      if (ob.s > maxS) continue;
+      if (ob.s > maxS || ob.def.hidden) continue;
       let view = this.obstacleViews.get(ob.id);
       if (ob.smashed) {
         if (view) {
@@ -217,6 +229,16 @@ export class EntityViews {
       view.stamp = stamp;
       const rig = view.obj.userData.rig as DriverRig | undefined;
       if (rig) poseDriver(rig, ob.s - riderS, 60, time, ob.id * 1.7, dt, 1.25);
+      // a crane's load swings a little on its cable (the pivot is far overhead, so it is nearly a slide from side to side)
+      if (ob.def.id === 'load') {
+        const sway = Math.sin(time * 1.3 + ob.id * 2.1) * 0.16;
+        path.pose(ob.s, ob.x + sway, 0, pose);
+        // and once the rider is through, the crane whips it up out of the way (the camera follows 5 m behind him,
+        // at the height of the hook, and would otherwise go straight through the slings)
+        const hoist = Math.min(12, Math.max(0, riderS - ob.sEnd - 0.8) * 1.15);
+        view.obj.position.set(pose.x, hoist, pose.z);
+        view.obj.rotation.z = -sway * 0.12;
+      }
       // the warning sign over a hole in the road: it comes up out of the distance, bobs, and fades away as the rider
       // reaches it so that it never hides what is beyond
       const sign = view.obj.userData.sign as THREE.Sprite | undefined;
@@ -243,6 +265,7 @@ export class EntityViews {
 
     // ---- vehicles
     for (const veh of world.traffic.vehicles) {
+      if (veh.s > this.limitS) continue;
       let view = this.vehicleViews.get(veh.id);
       if (!view) {
         // on the title screen the van is in the far lane, so its driver's window faces away from the camera:
@@ -295,7 +318,8 @@ export class EntityViews {
       if (st.queueS > maxS) continue;
       let view = this.stopViews.get(st.id);
       if (!view) {
-        view = { obj: this.acquire('busstop', () => this.makeBusStop()), key: 'busstop', stamp };
+        const key = st.kind === 'bus' ? 'busstop' : `queue:${st.kind}`;
+        view = { obj: this.acquire(key, () => (st.kind === 'bus' ? this.makeBusStop() : this.makeQueueProp(st.kind))), key, stamp };
         this.stopViews.set(st.id, view);
       }
       view.stamp = stamp;
@@ -304,6 +328,63 @@ export class EntityViews {
       view.obj.rotation.y = -pose.heading;
     }
     for (const [id, view] of this.stopViews) if (view.stamp !== stamp) { this.release(view); this.stopViews.delete(id); }
+
+    // ---- couriers (the City): pedalling along the gutter, and flat out when the rider draws level
+    for (const c of world.life.couriers) {
+      if (c.s > maxS) continue;
+      let view = this.courierViews.get(c.id);
+      if (!view) {
+        const key = `courier:${c.variant}`;
+        view = { obj: this.acquire(key, () => this.makeCourier(c.variant)), key, stamp };
+        this.courierViews.set(c.id, view);
+      }
+      view.stamp = stamp;
+      path.pose(c.s, c.x + c.sway * 0.5, 0, pose);
+      view.obj.position.set(pose.x, 0, pose.z);
+      view.obj.rotation.set(0, -pose.heading, -c.sway, 'YXZ');
+      const legs = view.obj.userData.legs as THREE.Object3D[];
+      legs[0].rotation.x = Math.sin(c.pedal) * 0.55 - 0.25; legs[1].rotation.x = -Math.sin(c.pedal) * 0.55 - 0.25;
+      (view.obj.userData.body as THREE.Object3D).rotation.x = c.state === 'race' ? -0.16 + Math.sin(c.pedal * 2) * 0.03 : 0;
+      if (c.s < riderS + 120) nShadow = this.shadow(nShadow, pose.x, pose.z, pose.heading, 0.7, 2.1);
+    }
+    for (const [id, view] of this.courierViews) if (view.stamp !== stamp) { this.release(view); this.courierViews.delete(id); }
+
+    // ---- pigeons (the South Bank): pecking about on the road until the bike is nearly on them
+    for (const f of world.life.flocks) {
+      if (f.s > maxS || f.up > 2.4) continue;
+      let view = this.flockViews.get(f.id);
+      if (!view) {
+        view = { obj: this.acquire('flock', () => this.makeFlock()), key: 'flock', stamp };
+        this.flockViews.set(f.id, view);
+      }
+      view.stamp = stamp;
+      path.pose(f.s, f.x, 0, pose);
+      view.obj.position.set(pose.x, 0, pose.z);
+      view.obj.rotation.y = -pose.heading;
+      const birds = view.obj.children as THREE.Mesh[], geo = this.birdGeo!;
+      for (let i = 0; i < birds.length; i++) {
+        const bird = birds[i];
+        bird.visible = i < f.count;
+        if (!bird.visible) continue;
+        // each has its own spot in the flock, and its own way out
+        const a = (f.seed % 17) + i * 2.4, r = 0.25 + ((i * 37 + f.seed) % 10) * 0.085;
+        const gx = Math.cos(a) * r * 1.1, gz = Math.sin(a) * r * 1.5;
+        if (f.up < 0) {
+          bird.geometry = geo[0];
+          bird.position.set(gx, Math.max(0, Math.sin(time * 7 + i * 1.9)) * 0.02, gz);
+          bird.rotation.set(Math.max(0, Math.sin(time * 3.1 + i * 2.7)) * 0.5, a * 3, 0);
+          bird.scale.setScalar(1);
+        } else {
+          const t = f.up, out = Math.sign(gx || 1) * (2.2 + (i % 3) * 0.9);
+          bird.geometry = geo[1];
+          bird.position.set(gx + out * t * 1.6, 0.2 + t * (3.4 + (i % 4) * 0.7) - t * t * 0.4, gz - t * (5 + (i % 5)));
+          bird.rotation.set(-0.5, out > 0 ? -0.7 : 0.7, Math.sin(time * 34 + i) * 0.5);
+          bird.scale.set(1, 0.55 + Math.abs(Math.sin(time * 30 + i * 1.3)) * 0.9, 1);
+          bird.scale.multiplyScalar(Math.max(0.01, 1 - Math.max(0, t - 1.6) / 0.8));
+        }
+      }
+    }
+    for (const [id, view] of this.flockViews) if (view.stamp !== stamp) { this.release(view); this.flockViews.delete(id); }
 
     // ---- power-up pickups: a bright badge in a beam of light
     for (const k of world.powerups.pickups) {
@@ -366,6 +447,87 @@ export class EntityViews {
     this.coins.instanceMatrix.needsUpdate = true;
     this.coinGlow.geometry.setDrawRange(0, n);
     this.coinGlow.geometry.getAttribute('position').needsUpdate = true;
+  }
+
+  /**
+   * What a queue in one of the districts after Camden is waiting at (0.15.0), on the left-hand pavement with the
+   * road towards local +X: the City's coffee cart, or the rope and posts outside a Soho theatre.
+   * TEMPORARY placeholders made in code (see ASSET_MANIFEST.md).
+   */
+  private makeQueueProp(kind: string): THREE.Object3D {
+    const b = new GeoBuilder();
+    if (kind === 'bankers') {
+      // a coffee cart with a striped awning, a chimney of a coffee machine, and a big paper cup for a sign
+      b.box(1.0, 0.95, 1.9, -0.5, 0.6, 0, 0x2f6b3f); b.box(1.1, 0.07, 2.0, -0.5, 1.1, 0, 0xd9cfb9);
+      for (const z of [-0.7, 0.7]) { b.cyl(0.26, 0.26, 0.07, -0.5, 0.26, z, 0x17181c, 12, 0, Math.PI / 2); b.cyl(0.03, 0.03, 1.25, -0.05, 1.73, z * 1.3, 0x3a3e46, 6); b.cyl(0.03, 0.03, 1.25, -0.95, 1.73, z * 1.3, 0x3a3e46, 6); }
+      for (let i = 0; i < 8; i++) b.box(1.5, 0.06, 2.2 / 8, -0.4, 2.38 - 0.0, -1.1 + (i + 0.5) * (2.2 / 8), i % 2 ? 0xf4f1ea : 0x2f6b3f, 0, 0, 0.12);
+      b.box(0.5, 0.42, 0.6, -0.62, 1.36, -0.45, 0xc9ced6); b.cyl(0.05, 0.05, 0.3, -0.62, 1.7, -0.45, 0x8b9099, 8);
+      b.cyl(0.2, 0.15, 0.44, -0.5, 2.72, 0, 0xf4f1ea, 12); b.cyl(0.21, 0.21, 0.06, -0.5, 2.96, 0, 0x6b4423, 12); b.cyl(0.19, 0.17, 0.16, -0.5, 2.7, 0, 0x2f6b3f, 12);
+      for (let i = 0; i < 4; i++) b.cyl(0.06, 0.05, 0.13, -0.3, 1.2, 0.2 + i * 0.16, 0xf4f1ea, 8);
+    } else {
+      // brass posts and a red rope along the kerb, and a board of tonight's show with its lamps
+      for (const z of [-2.4, -0.8, 0.8, 2.4]) { b.cyl(0.05, 0.05, 1.0, 0.75, 0.5, z, 0xd9b25c, 8); b.cyl(0.16, 0.18, 0.05, 0.75, 0.03, z, 0xd9b25c, 10); b.ball(0.08, 0.75, 1.03, z, 0xd9b25c, 1, 1); }
+      for (const z of [-1.6, 0, 1.6]) { b.tube([0.75, 0.95, z - 0.8], [0.75, 0.78, z], 0.035, 0xb3202a); b.tube([0.75, 0.78, z], [0.75, 0.95, z + 0.8], 0.035, 0xb3202a); }
+      b.box(0.12, 1.5, 1.0, -0.7, 1.05, -3.1, 0x17181c); b.box(0.05, 1.3, 0.84, -0.63, 1.05, -3.1, 0xf2c12e); b.box(0.05, 0.5, 0.6, -0.6, 1.3, -3.1, 0xb3202a);
+      for (let i = 0; i < 5; i++) { b.ball(0.05, -0.62, 1.84, -3.5 + i * 0.2, 0xfff0a8, 1, 0); b.ball(0.05, -0.62, 0.26, -3.5 + i * 0.2, 0xfff0a8, 1, 0); }
+      b.box(1.6, 0.03, 5.4, -0.05, 0.02, 0, 0x9c1f2b);                    // the red carpet
+    }
+    const mesh = new THREE.Mesh(b.build(), this.mats.prop);
+    mesh.castShadow = true;
+    const group = new THREE.Group();
+    group.add(mesh);
+    return group;
+  }
+
+  /** A bike courier (the City): a road bike, a rider bent over the bars and a big square delivery bag. TEMPORARY placeholder made in code. */
+  private makeCourier(variant: number): THREE.Object3D {
+    const bag = [0x1fb5a8, 0xff7a1a, 0xe91e8c][variant % 3], kit = [0x17181c, 0x2b3a55, 0x17181c][variant % 3];
+    const FRAME = [0xf2f2ee, 0xd8f032, 0x2f9bd8][variant % 3], SKIN = 0xd9a276, TYRE = 0x15161a;
+    const b = new GeoBuilder();
+    for (const z of [-0.54, 0.54]) { b.cyl(0.34, 0.34, 0.035, 0, 0.34, z, TYRE, 16, 0, Math.PI / 2); b.cyl(0.29, 0.29, 0.04, 0, 0.34, z, 0xc9ced6, 12, 0, Math.PI / 2); }
+    b.tube([0, 0.34, 0.54], [0, 0.92, 0.2], 0.022, FRAME); b.tube([0, 0.92, 0.2], [0, 0.34, 0.02], 0.024, FRAME); b.tube([0, 0.34, 0.02], [0, 0.34, 0.54], 0.02, FRAME);
+    b.tube([0, 0.34, 0.02], [0, 0.9, -0.42], 0.026, FRAME); b.tube([0, 0.88, 0.18], [0, 0.92, -0.42], 0.024, FRAME); b.tube([0, 0.34, -0.54], [0, 1.0, -0.4], 0.022, FRAME);
+    b.tube([-0.2, 1.0, -0.42], [0.2, 1.0, -0.42], 0.018, 0x17181c); b.ell(0.07, 0.03, 0.13, 0, 0.98, 0.22, 0x17181c, 0, 0, 0, 1);
+    b.cyl(0.09, 0.09, 0.02, 0.05, 0.34, 0.02, 0xc9ced6, 10, 0, Math.PI / 2);
+    const body = new GeoBuilder();
+    // the rider, bent over the bars (built about the hips, which the view tips forward in a sprint)
+    body.ell(0.17, 0.13, 0.15, 0, 0, 0, kit, 0, 0, 0, 1);
+    body.ell(0.2, 0.34, 0.15, 0, 0.24, -0.26, kit, 0.85, 0, 0, 2, 0.15);
+    body.ball(0.15, 0, 0.5, -0.62, SKIN, 1, 2); body.ell(0.17, 0.11, 0.2, 0, 0.59, -0.6, FRAME, 0.2, 0, 0, 1);       // head and helmet
+    for (const x of [-0.19, 0.19]) { body.tube([x, 0.4, -0.5], [x, 0.04, -0.62], 0.045, SKIN); body.ball(0.05, x, 0.02, -0.63, SKIN, 1, 0); }
+    body.box(0.46, 0.5, 0.34, 0, 0.42, 0.02, bag, 0, 0.75); body.box(0.47, 0.1, 0.35, 0, 0.5, -0.06, 0xf4f1ea, 0, 0.75);   // the delivery bag
+    const leg = new GeoBuilder();
+    leg.cyl(0.075, 0.06, 0.44, 0, -0.2, -0.08, kit, 8, 0.35); leg.cyl(0.05, 0.045, 0.42, 0, -0.52, -0.1, SKIN, 8, -0.2); leg.ell(0.05, 0.035, 0.12, 0, -0.74, -0.1, 0xf4f1ea, 0, 0, 0, 1);
+    const group = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry, parent: THREE.Object3D, x: number, y: number, z: number) => {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const m = new THREE.Mesh(geo, this.mats.prop); m.castShadow = true; g.add(m); parent.add(g);
+      return g;
+    };
+    add(b.build(), group, 0, 0, 0);
+    const torso = add(body.build(), group, 0, 1.0, 0.2);
+    const legGeo = leg.build();
+    group.userData.body = torso;
+    group.userData.legs = [add(legGeo, group, -0.1, 1.0, 0.2), add(legGeo, group, 0.1, 1.0, 0.2)];
+    return group;
+  }
+
+  /** A flock of pigeons: one small mesh each, standing or flying. Made in code (they are a few triangles apiece). */
+  private makeFlock(): THREE.Object3D {
+    if (!this.birdGeo) {
+      const GREY = 0x8d95a3, DARK = 0x5a6170, NECK = 0x4f8f7a;
+      const stand = new GeoBuilder();
+      stand.ell(0.075, 0.07, 0.13, 0, 0.11, 0, GREY, -0.25, 0, 0, 1); stand.ball(0.045, 0, 0.2, -0.1, DARK, 1, 1); stand.ell(0.05, 0.04, 0.05, 0, 0.16, -0.08, NECK, 0, 0, 0, 1);
+      stand.box(0.012, 0.012, 0.04, 0, 0.2, -0.15, 0xe8a020); stand.ell(0.05, 0.02, 0.09, 0, 0.1, 0.14, DARK, 0.2, 0, 0, 1);
+      for (const x of [-0.03, 0.03]) stand.cyl(0.008, 0.008, 0.06, x, 0.03, 0, 0xd0605a, 4);
+      const fly = new GeoBuilder();
+      fly.ell(0.075, 0.06, 0.14, 0, 0, 0, GREY, 0, 0, 0, 1); fly.ball(0.045, 0, 0.03, -0.14, DARK, 1, 1); fly.ell(0.05, 0.015, 0.1, 0, 0, 0.16, DARK, 0, 0, 0, 1);
+      for (const sx of [-1, 1]) { fly.box(0.26, 0.012, 0.13, sx * 0.19, 0.03, 0, GREY, 0, 0, sx * 0.25); fly.box(0.12, 0.012, 0.1, sx * 0.36, 0.07, 0.02, 0xf2f2f2, 0, 0, sx * 0.25); }
+      this.birdGeo = [stand.build(), fly.build()];
+    }
+    const group = new THREE.Group();
+    for (let i = 0; i < 9; i++) group.add(new THREE.Mesh(this.birdGeo[0], this.mats.prop));
+    return group;
   }
 
   /** A bus shelter for the left-hand pavement, open towards the road (local +X), the road running along local Z. */

@@ -959,6 +959,131 @@ if (section('Painted street and Blender interface art (phone and desktop)')) {
   await ctx3.close();
 }
 
+// ------------------------------------------------------------ districts (0.15.0)
+if (section('Districts: the tunnel, the new streets and the Start in button (phone)')) {
+  // Philip, 3 Dec: "id like to build out 3 more stages" / "yeah go ahead with your recommendation": The City, South Bank and Soho,
+  // joined into one ride by a tunnel about every kilometre, each unlocked the first time it is reached.
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
+  const fast = (page, speed = 34) => G(page, v => { const w = window.__ldn.world; w.collisions.test = () => null; w.difficulty.cruiseSpeed = () => v; }, speed);
+  const ctx = await browser.newContext(phone);
+  const page = await open(ctx, 'seed=22');
+  await until(page, () => window.__ldn.state === 'menu');
+  const home = await G(page, () => { const g = window.__ldn, b = document.querySelector('.btn.district'); return { hidden: b.classList.contains('hidden'), start: g.startDistrict, picture: g.renderer.district, title: g.world.road.single, unlocked: g.save.data.unlocked.districts.join() }; });
+  check('a new player starts in Camden, with no "Start in" button yet', home.hidden && home.start === 'camden' && home.picture === 'camden' && home.title === true && home.unlocked === 'camden', JSON.stringify(home));
+  await G(page, () => {
+    const g = window.__ldn;
+    window.__d = { events: [], longest: 0, inTunnel: 0, banner: '' };
+    g.events.on('district', e => window.__d.events.push(e.id + ':' + e.lap));
+    g.startRun();
+  });
+  await until(page, () => window.__ldn.state === 'playing');
+  await G(page, () => { window.__ldn.opts.bot = true; });
+  await fast(page);
+  await G(page, () => {
+    const g = window.__ldn, w = g.world, tick = g.tick.bind(g);
+    g.tick = now => {
+      const t0 = performance.now();
+      tick(now);
+      const d = window.__d, s = w.player.s;
+      if (s > 880 && s < 1000) {
+        d.longest = Math.max(d.longest, performance.now() - t0);
+        for (const veh of w.traffic.vehicles) if (veh.s > 880 && veh.s < 1000 && !veh.bumped) d.inTunnel++;
+      }
+      const b = document.querySelector('.district-banner');
+      if (b && b.classList.contains('on') && !d.banner) d.banner = b.textContent;
+    };
+  });
+  check('the street is Camden to begin with', await G(page, () => { const g = window.__ldn; return g.world.district === 'camden' && g.director.district === 'camden' && g.director.repaints === 0 && g.world.road.single === false; }));
+  check('the rider reaches the tunnel (880 m)', await until(page, () => window.__ldn.world.player.s > 884, 150000), JSON.stringify(await P(page)));
+  await until(page, () => window.__ldn.world.player.s > 905, 20000);
+  await page.screenshot({ path: 'shots/phone-district-tunnel.png' });
+  check('in the tunnel the pictures are repainted for the next district, once', await until(page, () => window.__ldn.director.lap === 1 && window.__ldn.director.repaints === 1, 60000), JSON.stringify(await G(page, () => ({ lap: window.__ldn.director.lap, repaints: window.__ldn.director.repaints, s: window.__ldn.world.player.s }))));
+  check('and the ride says so as it comes out into The City', await until(page, () => window.__d.events.length === 1 && window.__ldn.world.district === 'city', 60000), JSON.stringify(await G(page, () => window.__d)));
+  await until(page, () => window.__ldn.world.player.s > 1035, 30000);
+  await page.screenshot({ path: 'shots/phone-district-city.png' });
+  const city = await G(page, () => { const g = window.__ldn, d = window.__d; return { events: d.events.join(), banner: d.banner, picture: g.renderer.district, unlocked: g.save.data.unlocked.districts.join(), inTunnel: d.inTunnel, longest: Math.round(d.longest), hearts: g.world.player.hearts, err: g.lastError, chunk: g.world.path.chunkAt(g.world.player.s).district }; });
+  check('the banner names it and says it is unlocked', /The City/i.test(city.banner) && /8:59/.test(city.banner) && /New district unlocked/i.test(city.banner), city.banner);
+  check('the picture, the road and the save all agree it is The City', city.events === 'city:1' && city.picture === 'city' && city.chunk === 'city' && city.unlocked === 'camden,city', JSON.stringify(city));
+  check('no vehicle was in the tunnel, and no frame errors', city.inTunnel === 0 && city.err === '', JSON.stringify(city));
+  console.log(`  info longest frame in the tunnel ${city.longest} ms (software rendering here: not a measure of a phone)`);
+  const cityLife = await until(page, () => { const g = window.__ldn, w = g.world; window.__seen = window.__seen || {}; const s = window.__seen;
+    if (w.pedestrians.stops.some(st => st.kind === 'bankers')) s.queue = true;
+    if (w.pedestrians.pedestrians.some(q => q.type === 'banker' && q.stop === undefined)) s.sprinter = true;
+    if (g.entities.courierViews.size > 0) s.courier = true;
+    return (s.queue && s.sprinter && s.courier) || w.player.s > 1840; }, 120000);
+  const seenCity = await G(page, () => window.__seen);
+  check('The City has its queue of bankers, its sprinting office workers and a courier', cityLife && seenCity.queue && seenCity.sprinter && seenCity.courier, JSON.stringify(seenCity));
+
+  // back on the home screen there is now a choice of where to start
+  await G(page, () => window.__ldn.toMenu());
+  await until(page, () => window.__ldn.state === 'menu');
+  const btn = await G(page, () => { const b = document.querySelector('.btn.district'), r = b.getBoundingClientRect(); return { hidden: b.classList.contains('hidden'), text: b.textContent, w: Math.round(r.width), h: Math.round(r.height), left: r.left, right: r.right }; });
+  check('the home screen now has a "Start in Camden" button that fits the screen', !btn.hidden && /Start in\s*Camden/.test(btn.text) && btn.h >= 40 && btn.left >= 0 && btn.right <= 390, JSON.stringify(btn));
+  await page.tap('.btn.district');
+  check('pressing it steps on to The City, and the title street moves there', await until(page, () => { const g = window.__ldn; return /The City/.test(document.querySelector('.btn.district').textContent) && g.startDistrict === 'city' && g.renderer.district === 'city' && g.world.road.start === 'city' && g.world.road.single; }, 20000), JSON.stringify(await G(page, () => ({ text: document.querySelector('.btn.district').textContent, start: window.__ldn.startDistrict, picture: window.__ldn.renderer.district }))));
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'shots/phone-menu-city.png' });
+  await G(page, () => window.__ldn.startRun());
+  await until(page, () => window.__ldn.state === 'playing');
+  check('a ride then starts in The City', await G(page, () => { const w = window.__ldn.world; return w.start === 'city' && w.district === 'city' && w.path.chunks[0].district === 'city' && w.path.chunks[0].theme === 'towers'; }));
+  await page.reload();
+  await until(page, () => window.__ldn && window.__ldn.state === 'menu' && window.__ldn.frames > 2, 20000);
+  check('and the choice is remembered', await G(page, () => window.__ldn.startDistrict === 'city' && window.__ldn.renderer.district === 'city' && /The City/.test(document.querySelector('.btn.district').textContent)));
+  await page.tap('.btn.district');
+  check('pressing it again comes round to Camden', await until(page, () => window.__ldn.startDistrict === 'camden' && window.__ldn.renderer.district === 'camden', 20000));
+  check('no frame errors', await G(page, () => window.__ldn.lastError === ''), await G(page, () => window.__ldn.lastError));
+  await ctx.close();
+
+  // South Bank: the lifting bridge, the pigeons and a living statue
+  const ctx2 = await browser.newContext(phone);
+  const sb = await open(ctx2, 'seed=3&district=southbank&bot&autostart');
+  await until(sb, () => window.__ldn.state === 'playing');
+  await fast(sb, 30);
+  await G(sb, () => { const g = window.__ldn; window.__sb = { jumps: 0, flocks: 0, splash: 0, statue: false, birds: false, high: 0 };
+    g.events.on('bridgeJump', () => window.__sb.jumps++); g.events.on('flock', () => window.__sb.flocks++); g.events.on('hit', () => window.__sb.splash++);
+    const tick = g.tick.bind(g);
+    g.tick = now => { tick(now); const w = g.world, d = window.__sb;
+      if (w.pedestrians.pedestrians.some(q => q.type === 'statue')) d.statue = true;
+      if (g.entities.flockViews.size > 0) d.birds = true;
+      if (w.path.chunkAt(w.player.s).theme === 'crossing') d.high = Math.max(d.high, w.player.y); }; });
+  check('a ride from the South Bank is painted for it from the start', await G(sb, () => { const g = window.__ldn; return g.renderer.district === 'southbank' && g.world.district === 'southbank' && g.director.repaints >= 1; }));
+  check('the rider reaches the bridge over the river', await until(sb, () => window.__ldn.world.path.chunkAt(window.__ldn.world.player.s).theme === 'crossing', 150000), JSON.stringify(await P(sb)));
+  await until(sb, () => window.__ldn.world.player.s > 470, 30000);
+  await sb.screenshot({ path: 'shots/phone-district-bridge.png' });
+  check('and jumps the gap where it is lifting', await until(sb, () => window.__sb.jumps === 1 && window.__ldn.world.player.s > 520, 60000), JSON.stringify(await G(sb, () => window.__sb)));
+  const south = await G(sb, () => ({ ...window.__sb, hearts: window.__ldn.world.player.hearts, err: window.__ldn.lastError }));
+  check('with no heart lost, pigeons going up and a living statue on the way', south.hearts === 3 && south.splash === 0 && south.high > 1.3 && south.flocks > 0 && south.birds && south.statue && south.err === '', JSON.stringify(south));
+  await ctx2.close();
+
+  // Soho: night, Chinatown and the lion dance
+  const ctx3 = await browser.newContext(phone);
+  const so = await open(ctx3, 'seed=2&district=soho&bot&autostart');
+  await until(so, () => window.__ldn.state === 'playing');
+  await fast(so, 26);
+  await G(so, () => { const g = window.__ldn; window.__so = { lion: false, drummers: 0, gate: false, hits: 0 };
+    g.events.on('hit', () => window.__so.hits++);
+    const tick = g.tick.bind(g);
+    g.tick = now => { tick(now); const w = g.world, d = window.__so;
+      if (w.pedestrians.pedestrians.some(q => q.type === 'lion')) d.lion = true;
+      d.drummers = Math.max(d.drummers, w.pedestrians.pedestrians.filter(q => q.type === 'drummer').length);
+      const c = w.path.chunkAt(w.player.s + 30); if (c.theme === 'chinatown' && c.feature === 'bridge') d.gate = true; }; });
+  check('a ride from Soho is at night', await G(so, () => { const g = window.__ldn; return g.renderer.district === 'soho' && g.world.district === 'soho'; }));
+  await until(so, () => window.__ldn.world.player.s > 120, 60000);
+  await so.screenshot({ path: 'shots/phone-district-soho.png' });
+  check('the rider reaches Chinatown and the lion dance', await until(so, () => window.__so.lion && window.__ldn.world.player.s > 350, 150000), JSON.stringify(await G(so, () => window.__so)));
+  await so.screenshot({ path: 'shots/phone-district-lion.png' });
+  await until(so, () => window.__ldn.world.player.s > 460, 60000);
+  const soho = await G(so, () => ({ ...window.__so, hearts: window.__ldn.world.player.hearts, err: window.__ldn.lastError }));
+  check('through the gate, past the lion and its two drummers, with nobody touched', soho.gate && soho.lion && soho.drummers === 2 && soho.hits === 0 && soho.hearts === 3 && soho.err === '', JSON.stringify(soho));
+  await ctx3.close();
+
+  // an unknown district in the address is ignored
+  const ctx4 = await browser.newContext(phone);
+  const odd = await open(ctx4, 'seed=5&district=atlantis');
+  check('an unknown ?district= starts in Camden', await G(odd, () => window.__ldn.startDistrict === 'camden' && window.__ldn.renderer.district === 'camden' && window.__ldn.lastError === ''));
+  await ctx4.close();
+}
+
 if (section('Controller and television layout (1920x1080, as Edge on an Xbox)')) {
   // the page itself: the loading message must come before the game's script, or the page is blank while it downloads
   const html = fs.readFileSync(file, 'utf8');

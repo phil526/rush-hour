@@ -87,6 +87,30 @@ export class ScoreSystem {
     return gained;
   }
 
+  /** Reaching the next district. */
+  addDistrict(): number {
+    const gained = CFG.districts.bonus * this.multiplier * this.bonus;
+    this.score += gained;
+    this.addCombo(2);
+    return gained;
+  }
+
+  /** Leaving a courier behind after a race. */
+  addCourier(): number {
+    const gained = CFG.districts.courier * this.multiplier * this.bonus;
+    this.score += gained;
+    this.addCombo(1);
+    return gained;
+  }
+
+  /** Over the gap of the lifting bridge. */
+  addBridgeJump(): number {
+    const gained = CFG.districts.bridgeJump * this.multiplier * this.bonus;
+    this.score += gained;
+    this.addCombo(2);
+    return gained;
+  }
+
   addSmash(): number {
     this.smashes++;
     const gained = CFG.powerups.smash * this.multiplier * this.bonus;

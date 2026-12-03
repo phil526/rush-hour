@@ -12,6 +12,7 @@ import { CFG, LANE_X } from '../core/config';
 import type { EventBus } from '../core/events';
 import { Rng } from '../core/rng';
 import type { DifficultyManager } from './DifficultyManager';
+import { clearSpans, type DistrictId } from './districts';
 
 export type VehicleKind = 'bus' | 'taxi' | 'van' | 'car';
 
@@ -47,7 +48,14 @@ export class TrafficManager {
 
   constructor(private events: EventBus, private difficulty: DifficultyManager) {}
 
-  reset(seed: number): void {
+  /** The district the ride starts in, or null for a street with no districts (the title screen's). */
+  private start: DistrictId | null = 'camden';
+  /** How much of the oncoming traffic is buses: more in Soho, where the night buses run. Set by the world. */
+  buses = 0.24;
+
+  reset(seed: number, start: DistrictId | null = 'camden'): void {
+    this.start = start;
+    this.buses = 0.24;
     this.rng = new Rng(seed ^ 0x7a11c);
     this.vehicles.length = 0;
     this.zones.length = 0;
@@ -60,7 +68,16 @@ export class TrafficManager {
   ensureZones(untilS: number): void {
     while (this.nextZoneAt < untilS + 50) {
       const len = this.rng.range(CFG.traffic.zoneLength[0], CFG.traffic.zoneLength[1]);
-      this.zones.push({ a: this.nextZoneAt, b: this.nextZoneAt + len });
+      // Traffic keeps out of the tunnels and off the lifting bridge (0.15.0): a zone that would run through one
+      // is cut short there and taken up again beyond it. It is met coming the other way from 250 m ahead, so it
+      // needs a long clear run on the far side. Pieces too short to be worth a warning are dropped.
+      let a = this.nextZoneAt;
+      const b = a + len;
+      if (this.start) for (const sp of clearSpans(a, b, this.start, 20, 115)) {
+        if (sp.a - a >= 110) this.zones.push({ a, b: sp.a });
+        a = Math.max(a, sp.b);
+      }
+      if (b - a >= (a === this.nextZoneAt ? 0 : 110)) this.zones.push({ a, b });
       this.nextZoneAt += len + this.rng.range(CFG.traffic.quietLength[0], CFG.traffic.quietLength[1]);
     }
   }
@@ -124,7 +141,7 @@ export class TrafficManager {
 
   private spawn(s: number): void {
     const roll = this.rng.next();
-    const kind: VehicleKind = roll < 0.24 ? 'bus' : roll < 0.52 ? 'taxi' : roll < 0.74 ? 'van' : 'car';
+    const kind: VehicleKind = roll < this.buses ? 'bus' : roll < 0.52 ? 'taxi' : roll < 0.74 ? 'van' : 'car';
     const size = VEHICLE_SIZE[kind];
     const speed = this.rng.range(CFG.traffic.speed[0], CFG.traffic.speed[1]) * (kind === 'bus' ? 0.85 : 1);
     this.vehicles.push({

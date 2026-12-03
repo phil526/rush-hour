@@ -433,6 +433,13 @@ export class AudioManager {
   bell(): void {
     for (const [f, w] of [[2093, 0], [2637, 0.005], [2093, 0.16], [2637, 0.165]] as const) this.tone(f, 0.5, 'sine', 0.08, w);
   }
+  /** Pigeons going up off the road: a clatter of wings (0.15.0; temporary, like the rest of the sound effects). */
+  flutter(): void {
+    for (let i = 0; i < 7; i++) this.hiss(0.07, 0.11, 1900 + i * 160, 1.4, i * 0.055, 900, 'highpass');
+    this.tone(880, 0.07, 'sine', 0.03, 0.02, 1320);
+  }
+  /** Out of the tunnel into a new district: a rising fanfare of four notes. */
+  arrive(): void { [392, 523, 659, 784, 1047].forEach((f, i) => { this.tone(f, 0.2, 'triangle', 0.11, i * 0.09); this.tone(f * 2, 0.16, 'sine', 0.04, i * 0.09); }); }
   click(): void { this.tone(660, 0.05, 'triangle', 0.1); }
   newBest(): void { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.13, i * 0.11)); }
 }

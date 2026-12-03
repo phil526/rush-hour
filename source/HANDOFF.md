@@ -4,7 +4,40 @@
 
 Read this first when picking the project up in a new session.
 
-## Where things stand (30 November 2026)
+## Where things stand (3 December 2026)
+
+Version 0.15.0 is the first of two batches Philip approved on 3 December
+(17:15, "yeah go ahead with your recommendation": all six stage ideas, three
+at a time). It adds the district system and three districts: The City,
+South Bank and Soho. Batch two (Notting Hill carnival, Westminster and the
+royal parks, Docklands) must wait until he has played this one and says go.
+
+- **Read first:** "Districts" in `GAME_DESIGN.md` (the rules) and "Added in
+  0.15.0" in `TECHNICAL_ARCHITECTURE.md` (how the changeover works).
+- **Files:** `src/world/districts.ts` (where everything is),
+  `src/world/StreetLife.ts` (couriers, pigeons),
+  `src/render/DistrictDirector.ts` (the changeover),
+  `src/render/districtLooks.ts` (light), `districtArt.ts` (pictures and
+  stand-ins), `districtStreets.ts` (the streets, the bridge, the gate, the
+  tunnel).
+- **Art:** two of nine sheets are in (27 City fronts, 28 South Bank fronts).
+  The other seven could not be fetched: ChatGPT is only reachable through
+  Philip's Chrome and the extension was not connected at any point during
+  this work. Everything standing in for them is marked temporary in
+  `ASSET_MANIFEST.md`. When Chrome is back: capture sheet 29 from his chat
+  "Endless Runner Games", send requests 25 to 30, save the screenshots under
+  the names in `DISTRICT_SHEETS`, run `tools/art/make_sheet_art.py`.
+- **Size:** the Claude link page is at 15.53 of 16 MB. More sheets need the
+  lighter build described under "Size" in `TECHNICAL_ARCHITECTURE.md`.
+- **To see a district quickly:** `QUERY=district=soho NAME=soho AT=300 node
+  scripts/scene.mjs atFast`, or open the game with `?district=southbank`.
+- **Do not** add a way for a pedestrian, a pigeon or a courier to cost a
+  heart. The river under the lifting bridge is the only new hazard, and
+  riding straight off the leaf must always clear it (a test holds this).
+- No Higgsfield credits were spent. Ask before spending any on models for
+  the new characters.
+
+### Before that (30 November 2026)
 
 Version 0.14.1 (the same evening, 22:51) made the round touch buttons bigger
 at Philip's request, because BRAKE and HOP did not fit their buttons on his
@@ -285,9 +318,9 @@ specification, and use a clearly marked placeholder meanwhile.
 ```bash
 cd /mnt/project-files/ldn-rush      # copy to local disk first; do not run npm on the mount
 npm install
-npm test                            # 38 tests
+npm test                            # 68 tests
 npm run build                       # dist/index.html
-npm run e2e                         # 324 browser checks, about 23 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
+npm run e2e                         # 347 browser checks, 12 to 23 minutes in the cloud, 29 on Philip's PC (set CHROMIUM_PATH if Playwright cannot find a browser)
 ```
 
 To publish: `npm run build`, then
@@ -507,7 +540,8 @@ Rough edges:
 
 ## What to do next
 
-See `TASKS.md`. The first thing is Philip's verdict on the Blender models and
+See `TASKS.md`. For the districts: the missing art sheets, then batch two
+once Philip has played batch one. Otherwise the first thing is Philip's verdict on the Blender models and
 his device pass (frame rate above all); most tuning should wait for it. The
 art requests, and which sheets now exist, are in
 `docs/ART_REQUESTS_PHASE2.md`.

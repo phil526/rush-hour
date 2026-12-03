@@ -1,7 +1,7 @@
 // Central tuning values. Everything gameplay-related that is likely to be
 // adjusted during play-testing lives here so it can be changed in one place.
 
-export const VERSION = '0.14.1';
+export const VERSION = '0.15.0';
 export const GAME_NAME = 'Rush Hour';
 
 export const CFG = {
@@ -130,6 +130,11 @@ export const CFG = {
     fovSpeedBoost: 14,
     fovRushBoost: 9,
     lateralFollow: 0.62,
+  },
+  districts: {
+    bonus: 500,            // points for reaching the next district
+    bridgeJump: 300,       // points for the jump over the lifting bridge
+    courier: 80,           // points for beating a courier
   },
   fog: { near: 70, far: 265 },
 };

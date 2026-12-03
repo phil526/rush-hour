@@ -155,11 +155,88 @@ the game still runs and Settings says so.
 
 | Command | What it covers |
 | --- | --- |
-| `npm test` | 51 tests. 8 for the leaderboard's rules (0.13.0, `tests/board.test.ts`). 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
-| `npm run e2e` | 324 browser checks (1 for the words fitting their touch buttons, 0.14.1; 10 for the painted street and the Blender interface pictures, 0.14.0; 7 for the phone's Back button, 0.13.1; 44 for the leaderboard and 6 for the marked holes in the road, 0.13.0; 50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
-| `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole twenty-three minutes |
+| `npm test` | 68 tests. 17 for the districts (0.15.0: the order and the tunnels, Camden's first kilometre unchanged, the title screen, the set pieces, nothing in a tunnel or on the lifting bridge, district events and bonus, starting elsewhere, the bridge jump and the river, the lion, the City's people, the courier race, pigeons, statues, 3 km scripted rides from each new district). 8 for the leaderboard's rules (0.13.0, `tests/board.test.ts`). 5 for bus stops and the title screen (0.9.0). 3 for the pedal button (0.8.0). 5 for skids and ramp tricks (0.7.0). 5 for the 3D rider's posing maths (scale, hands and feet on their targets, limb lengths, knees forward, out-of-reach targets). 25 simulation tests: road continuity, every move, every obstacle response, coins, three knocks, oncoming traffic, each power-up, pickup placement, angry drivers, pedestrians (placement, leaping clear, the give-way bonus, keeping out from under traffic), row fairness, the 6 km scripted rides |
+| `npm run e2e` | 347 browser checks (23 for the districts, 0.15.0: the tunnel, the repaint, the banner and unlock, the "Start in" button and its saving, the bridge jump, the lion dance, `?district=`; 1 for the words fitting their touch buttons, 0.14.1; 10 for the painted street and the Blender interface pictures, 0.14.0; 7 for the phone's Back button, 0.13.1; 44 for the leaderboard and 6 for the marked holes in the road, 0.13.0; 50 for the controller, the television layout and the Xbox page, 0.12.0; 14 for the driver characters and the polished coin, 0.11.0; 13 for the passenger on the home screen): the drawn logo and its entrance, the title scene with its three chasers, the arcade buttons, and a bus stop from shelter to soaking, points, slow motion and water (0.9.0), the pedal button by key and by touch (0.8.0), brake skid (bike turned and tipped, foot down, squeal, tyre marks), a backflip, superman and front flip off three ramps with a landing skid after each, the last-life slide, smaller people who lose their temper and turn to face the bike; all sixteen Blender files load, every object the game asks for exists, the bike, coins, vehicles, obstacles, pedestrians and tokens on the road are the models, 3D models can be switched off and on mid-run with no errors; the music track decodes, loops after 64 bars, plays at the right level in a run, on the menu and on Quiet, stops on Off and silences the fallback beat; the 3D rider loads with its texture, his hands and feet are on their targets, his head turns on the start screen, Settings can switch back to the code-made rider (which blinks), pedestrians and their bubbles, power-ups, speedometer, speed lines, smashes, shield, angry drivers, menus, every key, rebinding, pause, auto-pause, game over, saving, restart, swipes, touch buttons, hints, a scripted run in portrait and landscape, no console errors |
+| `ONLY="title screen" npm run e2e` | Since 0.9.0: runs only the sections whose title contains the text, for re-running what failed without the whole run (12 to 23 minutes in the cloud) |
 | `node scripts/pages.mjs && node scripts/pages-check.mjs` | The GitHub Pages build: 9 checks, served from a `/rush-hour/` sub-folder like the real site. It boots, has a manifest and icons, registers its service worker, and starts a run again with the network off |
 | `E2E_CSP=1 node scripts/e2e.mjs out/ldn-rush-artifact.html` | The same checks on the artifact page under a strict content security policy |
+
+## Added in 0.15.0: districts
+
+**The simulation's side** is `src/world/districts.ts`: the order
+(`DISTRICT_ORDER`), the sizes (`DISTRICT_CHUNKS` 22, `TUNNEL_CHUNKS` 3), and
+pure functions from a road segment's number to where it is (`placeOf`,
+`tunnelSpan`, `inTunnel`, `basculeAt`, `setPiece`, `clearSpans`). Nothing
+looks ahead: every manager can ask where the tunnels and set pieces are
+from the distance alone. A `Chunk` carries `district`, `tunnel` (-1, or 0 to
+2) and `lap` (how many districts into the ride).
+
+- `RoadGenerator.reset(seed, start, single)`. `single` is the title screen:
+  one district for ever, no tunnels or set pieces. The first district of a
+  ride draws exactly the random numbers the whole road drew before 0.15.0.
+- `ObstacleManager`: rows are built from `DISTRICT_POOLS` (obstacleDefs.ts);
+  a tunnel and the lifting bridge are each laid as one special row (coins
+  only; the two leaves) and the cursor jumps past them.
+- `TrafficManager`: oncoming zones are clipped with `clearSpans` (20 m
+  before, 115 m after, pieces under 110 m dropped). `buses` is the share of
+  buses (0.5 in Soho).
+- `PedestrianManager`: `CASTS` per district for crossings; `addBusStop`
+  takes the district and theme and returns a `bus`, `bankers` or `theatre`
+  queue; `addLion`; `extras()` adds the City's sprinters and the South
+  Bank's statues after the obstacles are down, where the road is clear.
+- `StreetLife` (new): couriers and pigeons. Its random numbers are its own,
+  so it changes no street. A courier's race speed is set from the street's
+  cruising speed, not the rider's, so pedalling hard beats them.
+- `World`: `changeDistrict()` raises `lap` 24 m before the end of a tunnel
+  and emits `district`; `river()` pays the bridge bonus and handles a
+  landing in the gap (`PlayerController.bounce`).
+- Events added: `district {id, lap, points}`, `bridgeJump {points}`,
+  `flock {s, x}`, `courier {points}`; `soak` gained `kind`.
+- Save: `unlocked.districts`, `settings.district`, `SaveSystem.startDistrict`
+  and `unlockDistrict`. Same key, older saves load unchanged.
+
+**The picture's side.** All districts share one façade atlas, one road
+texture, one sky and one skyline, so only one district's pictures are in
+memory. They are repainted in the dark of the tunnel:
+
+1. 320 m before a tunnel, `DistrictDirector` (new, `src/render/`) starts
+   loading the next district's pictures (`districtArt.ts`, found with
+   `import.meta.glob`, so a sheet that is not in the build simply has no
+   picture and its place is drawn in code) and has `RoadView.prepare` build
+   that district's street templates, one a frame.
+2. 35 m into the tunnel it calls `Renderer.paintDistrict(id, art, step)` once
+   a frame for `PAINT_STEPS` (4) frames: façades, road, sky and reflections,
+   skyline. If the pictures are late it waits until 62 m in, then paints the
+   stand-ins.
+3. Then `RoadView.showLap` lets the road beyond the tunnel be drawn, and
+   `EntityViews.limitS` (set every frame) stops hiding what is on it.
+   Until then two flat "veil" planes at the tunnel's ends hide the join, in
+   the haze colour of the district beyond (the light at the end of the
+   tunnel).
+
+Light and haze are `DistrictLook`s (`districtLooks.ts`), blended by
+`mixLook` and set by `Renderer.applyLook` every frame. The inside of the
+tunnel is unlit (`MeshBasicMaterial`, colours darkened by hand) so it looks
+the same under any district's sun. Street templates for the new districts
+are built in `districtStreets.ts`; they come to 2,000 to 12,000 triangles a
+segment against Camden's 9,000 to 17,000.
+
+**Order in a frame** (`GameStateManager.tick`): simulation, then
+`director.update(world)`, then `entities.limitS = director.limitS`, then
+`road.sync(world)`.
+
+**Testing hooks.** `?district=city|southbank|soho`; `window.__ldn.director`
+(`lap`, `repaints`, `district`); scenes in `scripts/scene.mjs`: `at` and
+`atFast` (`AT=metres`), `bridgeJump`, `lion`, `courier`, `pigeons`,
+`bankers`, `dasher`, `statue`, `load`, `loadUnder`, `loadPast`, `pedicab`,
+with `QUERY=district=soho` and `NAME=suffix`.
+
+**Size.** The single file is 15.53 MB with two of the nine district sheets.
+The Claude link's page limit is 16 MB, so the remaining seven (about 1 MB)
+need a lighter build for that page: the plan is a Vite `load` hook, switched
+on by an environment variable in `scripts/artifact.mjs`, that returns an
+empty module for chosen `ldn_art_<district>_*` files so those fall back to
+their stand-ins there. Not built yet, because no further sheet is in.
 
 ## Added in 0.14.0: painted street art, Blender interface art
 

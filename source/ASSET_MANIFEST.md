@@ -1,6 +1,6 @@
 # Rush Hour: asset manifest
 
-Version 0.14.1 (0.14.1 only made the round touch buttons bigger; 0.14.0 replaced the art that was marked temporary: the painted art sheets went onto the street and Blender renders into the interface; see "What 0.14.0 added"). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
+Version 0.15.0 (0.15.0 added three districts, two of them with painted building fronts and the rest as temporary stand-ins: see "What 0.15.0 added"; 0.14.1 only made the round touch buttons bigger; 0.14.0 replaced the art that was marked temporary: the painted art sheets went onto the street and Blender renders into the interface; see "What 0.14.0 added"). Asset IDs keep the `LDN_` prefix from the working title; it is now just the project code. Every asset the game uses or will need, with the facts a
 modeller needs. Statuses:
 
 - **Placeholder**: built in code, temporary, to be replaced.
@@ -19,6 +19,54 @@ modeller needs. Statuses:
   fallback (Settings > 3D models > Off).
 - **Production**: final art, approved.
 - **Planned**: not in the game yet.
+
+## What 0.15.0 added
+
+Philip (3 December 2026): "id like to build out 3 more stages", then "yeah go
+ahead with your recommendation" (all six, in two batches; this is batch one).
+
+**Painted (from ChatGPT sheets; not yet approved by Philip)**
+
+| File | Made by | From | Used for |
+| --- | --- | --- | --- |
+| assets/art/ldn_art_city_fronts.jpg (1536 x 475) | tools/art/make_sheet_art.py | sheet 27 | Six building fronts of The City: the shops at street level and the tiles of the glass towers above them |
+| assets/art/ldn_art_southbank_fronts.jpg (1536 x 475) | the same | sheet 28 | Six building fronts of the South Bank |
+
+**TEMPORARY stand-ins, drawn in code (`src/render/districtArt.ts`)**, used
+wherever a district's picture is not in the build:
+
+| Stand-in | Replaced by | Art request |
+| --- | --- | --- |
+| Soho building fronts (neon shops, a theatre) | assets/art/ldn_art_soho_fronts.jpg, sheet 29 | 24 |
+| The City: lettering over the road, wall and roof tiles | ldn_art_city_extras.jpg, sheet 30 | 25 |
+| South Bank: the same (the rail bridge's lettering, concrete, timber) | ldn_art_southbank_extras.jpg, sheet 31 | 26 |
+| Soho: the same (the Chinatown gate's beam, brick, tiles) | ldn_art_soho_extras.jpg, sheet 32 | 27 |
+| The City: morning sky and skyline | ldn_art_city_skyline.jpg, sheet 33 | 28 |
+| South Bank: sunset sky, the river and the bridge towers | ldn_art_southbank_skyline.jpg, sheet 34 | 29 |
+| Soho: night sky and skyline | ldn_art_soho_skyline.jpg, sheet 35 | 30 |
+
+Drop a sheet into `art/sheets/` under the name in `DISTRICT_SHEETS`
+(`tools/art/make_sheet_art.py`), run the script, build: the picture replaces
+its stand-in with no code change.
+
+**TEMPORARY placeholders, built in code** (Placeholder status; a Blender
+model can take each one's place one for one):
+
+| Thing | Where | Notes |
+| --- | --- | --- |
+| Banker | src/render/pedestrians.ts | Bowler hat, pinstripes, tie, umbrella, coffee cup. The City's queue and its sprinters |
+| Living statue | the same | Silver all over, top hat and cane. South Bank |
+| Lion (lion dance) | the same, `buildLionParts` | Red and gold head, cloth body, four legs. Soho |
+| Drummer | the same | Red tunic, drum and sticks; one on each pavement beside the lion |
+| Courier | src/render/EntityViews.ts, `makeCourier` | A rider on a bike with a big bag, three colours |
+| Pigeons | the same, `makeFlock` | Nine birds, a standing shape and a flying shape |
+| Crane load (`load`) | src/render/props.ts | A bundle of steel beams on slings, hazard boards, hook and cable. Duck under: 1.6 m long, 2.5 m wide, 1.2 to 3.0 m up |
+| Pedicab (`pedicab`) | the same | Three wheels, furry canopy, fairy lights. Steer round: 3.0 x 1.5 x 1.9 m, kerb only |
+| Coffee cart, theatre rope, posts, poster board and red carpet | src/render/EntityViews.ts, `makeQueueProp` | What a bankers' or a theatre queue stands beside |
+| Lifting bridge (two leaves, towers, river), Chinatown gate and lanterns, the tunnel | src/render/districtStreets.ts | Built in code like the rest of the street. The leaves are `leaf` and `leafDown`: invisible 9 m ramps 1.3 m high that the road is drawn on |
+| Sounds: pigeons going up, arriving in a district | src/audio/AudioManager.ts | Synthesised, like every other sound effect |
+
+No Higgsfield credits were spent on any of this.
 
 ## What 0.14.0 added
 

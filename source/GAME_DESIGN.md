@@ -167,7 +167,11 @@ gives 1.7 s of protection. The third knock ends the run.
 - Zebra crossings are kept clear of obstacles.
 - After a ramp, the next row is pushed beyond the landing point.
 - A scripted rider must complete 6 km without a knock on eight different
-  streets before the tests pass.
+  streets before the tests pass (since 0.15.0 that is six districts and six
+  tunnels each), and 3 km from each of the new districts on two more.
+- Nothing solid and no moving traffic is ever in a tunnel or on the lifting
+  bridge; ramps stop 70 m before a tunnel and 75 m before the bridge.
+- Riding straight off the lifting bridge always clears the gap.
 
 ## Scoring
 
@@ -181,6 +185,9 @@ gives 1.7 s of protection. The third knock ends the run.
 | Smash during a Rush | 30 |
 | Soaking a bus queue (0.9.0) | 60 for each person |
 | Giving way at a busy crossing | 40 |
+| Reaching the next district (0.15.0) | 500 |
+| Jumping the lifting bridge (0.15.0) | 300 |
+| Beating a courier (0.15.0) | 80 |
 
 Combo: tricks add 2, close calls and clean hops add 1, every tenth coin adds 1.
 Every 4 combo points raises the multiplier by one, up to x5. The combo runs out
@@ -197,11 +204,56 @@ higher speeds of 0.2.0 leave the same time to react.
 
 ## Streets
 
-One district, Camden, as a test environment. The road is generated in 40 m
-pieces: straights and gentle bends, never an endless straight line. Five street
-styles rotate: high street, lock (market arches), terrace, canal side and
-market. Two set pieces appear: the Camden railway bridge and a zebra crossing
-with Belisha beacons.
+The road is generated in 40 m pieces: straights and gentle bends, never an
+endless straight line. In Camden five street styles rotate: high street, lock
+(market arches), terrace, canal side and market. Two set pieces appear: the
+Camden railway bridge and a zebra crossing with Belisha beacons.
+
+## Districts (new in 0.15.0)
+
+Philip (3 December 2026) asked for more stages and approved all six ideas in
+two batches. The first batch is in: three districts after Camden, joined
+into one ride.
+
+**How they join.** The ride passes through the districts in a fixed order:
+Camden, The City, South Bank, Soho, then Camden again. Each is 22 pieces of
+street (880 m) and then a 3-piece tunnel (120 m), so a new district starts
+every 1,000 m. A tunnel is a breather: straight, no obstacles, no traffic,
+one weaving line of coins. Coming out, the district's name crosses the
+screen and pays 500 points (times the multiplier). The first arrival unlocks
+the district; the home screen then offers "Start in" for every district
+reached. Difficulty goes on rising with distance whatever the district.
+
+| District | Light | Streets | Its own things |
+| --- | --- | --- | --- |
+| Camden | Afternoon, after the rain | High street, lock, terrace, canal, market | As before |
+| The City | 8:59 AM, cold and blue | Towers, lanes, exchange | A coffee queue of bankers to soak; office workers sprinting across anywhere; a courier in the gutter who races you (80 points for beating them by pedalling hard); a crane's load of steel beams to duck under; taxis and vans at the kerb |
+| South Bank | Sunset by the river | Riverside, undercroft, wharf | The trick stage: extra ramps; living statues that step out; pigeons that go up in your face; and the lifting bridge |
+| Soho | Midnight, in the rain | Neon, theatre | Neon on a wet road; half the oncoming traffic is night buses; pedicabs at the kerb; a theatre queue to soak; Chinatown and its lion dance |
+
+**Set pieces** are always at the same place in their district, on a dead
+straight road, and the piece before them is straight too so they are seen
+coming.
+
+- *The lifting bridge* (South Bank, about 490 m in). Both leaves are up.
+  All three lanes ride up the near leaf and fly the 5 m gap: 300 points
+  (times the multiplier). No obstacles, ramps or traffic for 60 m before it.
+- *Chinatown* (Soho, 280 to 480 m in): a gate at each end, lanterns across
+  the street, and in the middle a lion dance crossing the road between two
+  drummers.
+
+**Rules kept.** Nobody on foot can cost a heart: not the bankers, the
+statues or the lion (the lion only ever leaps to a pavement). Pigeons and
+couriers cannot be hit. The one new way to lose a heart is the river:
+riding straight off the leaf always clears the gap, but hopping early or
+coming down short lands in the water, which costs a heart (unless a Rush or
+Shield is running) and throws the rider out onto the far leaf.
+
+**The title screen** stays in the chosen district with none of its people
+or set pieces.
+
+**Still to come (batch two, after Philip has played these):** Notting Hill
+carnival, Westminster and the royal parks, Docklands.
 
 ## Interface
 
@@ -247,7 +299,8 @@ top speed and smashes).
 Planned in the brief and not built: sharp corners, T-junctions and crossroads;
 traffic travelling the same way, turning or stopping; pedestrians away from
 the crossings; other cyclists; wheelie, manual and 180 spin; slow-motion
-power-up; daily challenges; district, character and bike unlock screens;
+power-up; daily challenges; character and bike unlock screens (districts
+unlock by being reached since 0.15.0);
 customisation; recorded sound effects; separate menu and Rush music.
 Coins are already banked into a wallet and unlock tables exist in the save
 file, so progress made now will count later.
