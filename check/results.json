@@ -1,0 +1,34 @@
+{
+  "passed": 3,
+  "failed": 2,
+  "device": "Android SDK built for x86_64",
+  "android": "14",
+  "webview": "Current WebView package (name, version): (com.android.webview, 113.0.5672.136)",
+  "results": [
+    {
+      "name": "the app installs",
+      "ok": true,
+      "detail": "Performing Streamed Install\nSuccess"
+    },
+    {
+      "name": "it carries the game's version (0.15.0-test)",
+      "ok": true,
+      "detail": "0.15.0-test"
+    },
+    {
+      "name": "the game page opens inside the app, from the app itself (no network)",
+      "ok": true,
+      "detail": "https://localhost/"
+    },
+    {
+      "name": "it reaches the home screen with PLAY on it",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the check ran to the end",
+      "ok": false,
+      "detail": "Runtime.evaluate timed out"
+    }
+  ]
+}
