@@ -24,6 +24,7 @@ export interface Settings {
   musicQuiet: boolean;      // play the music at under half level
   speedFx: boolean;         // speed lines, camera tremble and flickering screen edges (off = calmer picture)
   name: string;             // the initials last entered on the leaderboard ('' until the first time)
+  district: string;         // the district a ride starts in (one that has been reached); 'camden' until another is chosen
 }
 
 /** One line of the leaderboard (0.13.0). */
@@ -59,14 +60,16 @@ export interface SaveData {
   settings: Settings;
 }
 
+/**
+ * The districts, in the order the ride passes through them (0.15.0). Each is unlocked the first time a ride
+ * reaches it, and a ride can then be started there. Characters and bikes are groundwork for later.
+ */
 export const PROGRESSION = {
   districts: [
-    { id: 'camden', name: 'Camden', coins: 0 },
-    { id: 'brixton', name: 'Brixton', coins: 2500 },
-    { id: 'shoreditch', name: 'Shoreditch', coins: 6000 },
-    { id: 'southbank', name: 'South Bank', coins: 10000 },
-    { id: 'westminster', name: 'Westminster', coins: 16000 },
-    { id: 'estates', name: 'Housing estates', coins: 24000 },
+    { id: 'camden', name: 'Camden' },
+    { id: 'city', name: 'The City' },
+    { id: 'southbank', name: 'South Bank' },
+    { id: 'soho', name: 'Soho' },
   ],
   characters: [{ id: 'rider_01', name: 'Rider', coins: 0 }],
   bikes: [{ id: 'bmx_red', name: 'Red BMX', coins: 0 }],
@@ -80,7 +83,7 @@ function defaults(): SaveData {
     wallet: 0,
     board: [],
     unlocked: { districts: ['camden'], characters: ['rider_01'], bikes: ['bmx_red'] },
-    settings: { sound: true, quality: 'auto', swipe: 1, bindings: structuredClone(DEFAULT_BINDINGS), hintsShown: 0, models: true, music: true, musicQuiet: false, speedFx: true, name: '' },
+    settings: { sound: true, quality: 'auto', swipe: 1, bindings: structuredClone(DEFAULT_BINDINGS), hintsShown: 0, models: true, music: true, musicQuiet: false, speedFx: true, name: '', district: 'camden' },
   };
 }
 
@@ -161,6 +164,20 @@ export class SaveSystem {
     b.length = Math.min(b.length, BOARD_SIZE);
     this.save();
     return entry;
+  }
+
+  /** The district a ride starts in: the one chosen on the home screen, if it has been reached. */
+  get startDistrict(): string {
+    const id = this.data.settings.district;
+    return PROGRESSION.districts.some(d => d.id === id) && this.data.unlocked.districts.includes(id) ? id : 'camden';
+  }
+
+  /** A ride has reached a district. Returns true if that was the first time. */
+  unlockDistrict(id: string): boolean {
+    if (!PROGRESSION.districts.some(d => d.id === id) || this.data.unlocked.districts.includes(id)) return false;
+    this.data.unlocked.districts.push(id);
+    this.save();
+    return true;
   }
 
   reset(): void {

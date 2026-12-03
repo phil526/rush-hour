@@ -6,10 +6,16 @@
 
 import { CFG } from '../core/config';
 import type { Pose } from '../core/types';
+import type { DistrictId, ThemeId } from './districts';
 
+export type { ThemeId } from './districts';
 export type ChunkKind = 'straight' | 'left' | 'right';
-export type ThemeId = 'highstreet' | 'lock' | 'terrace' | 'canal' | 'market';
-export type ChunkFeature = 'none' | 'bridge' | 'zebra';
+/**
+ * bridge: something over the road (Camden's railway bridge, a glass walkway in the City, a rail bridge on the
+ * South Bank, the gate in Chinatown). zebra: a crossing with people on it. bascule: the lifting bridge on the
+ * South Bank, which the rider jumps. lion: the lion dance crossing the street in Chinatown.
+ */
+export type ChunkFeature = 'none' | 'bridge' | 'zebra' | 'bascule' | 'lion';
 
 export interface Chunk {
   index: number;       // 0, 1, 2 ... along the route
@@ -20,6 +26,12 @@ export interface Chunk {
   theme: ThemeId;
   variant: number;
   feature: ChunkFeature;
+  /** Which part of London this is (0.15.0). */
+  district: DistrictId;
+  /** 0, 1, 2 along the tunnel between two districts; -1 on the street. */
+  tunnel: number;
+  /** How many districts into the ride this is (0 = the first; always 0 on the title screen's endless street). */
+  lap: number;
 }
 
 export function curvatureOf(kind: ChunkKind): number {
@@ -57,12 +69,12 @@ export class RoadPath {
   get endHeading(): number { return this.endH; }
   get count(): number { return this.nextIndex; }
 
-  append(kind: ChunkKind, theme: ThemeId, variant: number, feature: ChunkFeature): Chunk {
+  append(kind: ChunkKind, theme: ThemeId, variant: number, feature: ChunkFeature, district: DistrictId = 'camden', tunnel = -1, lap = 0): Chunk {
     const L = CFG.road.chunkLength;
     const k = curvatureOf(kind);
     const chunk: Chunk = {
       index: this.nextIndex, s0: this.nextIndex * L, kind, k,
-      x0: this.endX, z0: this.endZ, h0: this.endH, theme, variant, feature,
+      x0: this.endX, z0: this.endZ, h0: this.endH, theme, variant, feature, district, tunnel, lap,
     };
     this.chunks.push(chunk);
     this.nextIndex++;

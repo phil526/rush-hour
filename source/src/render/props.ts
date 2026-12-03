@@ -196,6 +196,48 @@ export function buildObstacle(id: string, variant: number): THREE.BufferGeometry
       void len;
       break;
     }
+    case 'load': {
+      // The City: a bundle of steel beams on a crane's hook, swinging low over the lane (duck under it).
+      // TEMPORARY placeholder, like the rest of this file: a Blender model can take its place one for one.
+      const steel = [0xb5482f, 0x8b9099, 0xb5482f][variant % 3];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const x = -0.9 + i * 0.6, y = 1.36 + j * 0.3;
+        b.box(0.5, 0.05, 1.6, x, y - 0.11, 0, steel); b.box(0.5, 0.05, 1.6, x, y + 0.11, 0, steel); b.box(0.06, 0.2, 1.6, x, y, 0, steel);   // an I-beam
+      }
+      // hazard boards on the end the rider sees, and at the back
+      for (const z of [0.82, -0.82]) for (let i = 0; i < 8; i++) b.box(2.5 / 8, 0.2, 0.04, -1.25 + (i + 0.5) * (2.5 / 8), 1.3, z, i % 2 ? C.black : C.yellow);
+      // slings round the bundle, up to the hook, and the cable on up out of sight
+      for (const z of [-0.55, 0.55]) {
+        b.box(2.56, 0.05, 0.1, 0, 1.2, z, C.yellow); b.box(2.56, 0.05, 0.1, 0, 1.86, z, C.yellow);
+        for (const x of [-1.27, 1.27]) { b.box(0.05, 0.7, 0.1, x, 1.53, z, C.yellow); b.tube([x, 1.86, z], [0, 3.3, 0], 0.025, C.metalDark); }
+      }
+      b.box(0.34, 0.5, 0.26, 0, 3.5, 0, C.yellow);                      // the hook block
+      b.cyl(0.16, 0.16, 0.1, 0, 3.52, 0.15, C.metalDark, 10, Math.PI / 2);
+      b.cyl(0.035, 0.035, 26, 0, 16.7, 0, C.metalDark, 5);
+      break;
+    }
+    case 'pedicab': {
+      // Soho: a pedicab touting for a fare at the kerb, all fur, fairy lights and a speaker. TEMPORARY placeholder.
+      const fur = [0xff3fa4, 0x35e0ff, 0xffd23a][variant % 3], trim = [0x9b5cf0, 0xff3fa4, 0xff5a36][variant % 3];
+      // three wheels: one in front, two under the bench
+      b.cyl(0.34, 0.34, 0.06, 0, 0.34, -1.22, C.tyre, 14, 0, Math.PI / 2); b.cyl(0.2, 0.2, 0.07, 0, 0.34, -1.22, C.hub, 8, 0, Math.PI / 2);
+      for (const x of [-0.66, 0.66]) { b.cyl(0.34, 0.34, 0.06, x, 0.34, 0.75, C.tyre, 14, 0, Math.PI / 2); b.cyl(0.2, 0.2, 0.07, x, 0.34, 0.75, C.hub, 8, 0, Math.PI / 2); }
+      // frame, saddle and bars
+      b.tube([0, 0.34, -1.22], [0, 1.05, -0.95], 0.035, trim); b.tube([0, 0.95, -0.95], [0, 0.6, 0.1], 0.04, trim); b.tube([0, 0.6, 0.1], [0, 0.34, 0.75], 0.04, trim);
+      b.tube([-0.3, 1.08, -0.93], [0.3, 1.08, -0.93], 0.025, C.chrome);
+      b.tube([0, 0.6, -0.2], [0, 0.98, -0.3], 0.03, trim); b.ell(0.13, 0.05, 0.2, 0, 1.0, -0.3, C.black, 0, 0, 0, 1);
+      // the bench for two, under a furry canopy
+      b.box(1.3, 0.14, 0.62, 0, 0.72, 0.72, fur); b.box(1.3, 0.62, 0.14, 0, 1.06, 1.02, fur);
+      b.box(1.36, 0.36, 0.08, 0, 0.5, 0.42, trim);
+      for (const x of [-0.66, 0.66]) { b.box(0.08, 0.4, 0.7, x, 0.86, 0.72, trim); b.cyl(0.025, 0.025, 1.0, x, 1.38, 1.04, C.chrome, 6); b.cyl(0.025, 0.025, 1.1, x, 1.36, 0.36, C.chrome, 6, 0.28); }
+      b.box(1.46, 0.1, 1.1, 0, 1.88, 0.66, fur, 0, 0.1);
+      for (let i = 0; i < 7; i++) b.ball(0.07, -0.66 + i * 0.22, 1.78, 0.12, i % 2 ? 0xfff0a8 : trim, 1, 1);           // fairy lights along the front of the canopy
+      for (let i = 0; i < 5; i++) for (const x of [-0.73, 0.73]) b.ball(0.06, x, 1.8, 0.3 + i * 0.2, i % 2 ? trim : 0xfff0a8, 1, 1);
+      // the speaker on the back, and a number plate that is not one
+      b.box(0.5, 0.42, 0.3, 0, 0.62, 1.26, C.black); b.cyl(0.15, 0.15, 0.03, 0, 0.62, 1.42, 0x3a3e46, 12, Math.PI / 2); b.cyl(0.07, 0.07, 0.04, 0, 0.62, 1.43, C.chrome, 10, Math.PI / 2);
+      b.box(0.5, 0.14, 0.03, 0, 0.3, 1.2, C.plateY);
+      break;
+    }
     case 'gutter':
       // a long ragged pool against the left-hand kerb
       b.cyl(1.15, 1.15, 0.012, -0.1, 0.012, 0, 0xffffff, 16);

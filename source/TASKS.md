@@ -5,6 +5,18 @@ same change as the work.
 
 ## Waiting on Philip
 
+- [ ] Play the three new districts (0.15.0) and say what he thinks: is a
+      kilometre the right length for each, is the tunnel a good breather or
+      too long, are the bridge jump and the lion dance fun, is Soho too dark
+      on his screens, is anything unfair? Then say go for batch two (Notting
+      Hill carnival, Westminster and the royal parks, Docklands).
+- [ ] Open Chrome with the Claude extension signed in, so the seven art
+      sheets still missing for the new districts can be asked for in his
+      ChatGPT chat and captured (requests 24 to 30). Until then those
+      pictures are stand-ins drawn in code.
+- [ ] Does he want generated character models (Higgsfield, credits, ask
+      first) or Blender models for the banker, living statue, lion,
+      drummers, courier and pedicab? They are code-made placeholders now.
 - [ ] The touch buttons are bigger in 0.14.1 (100 px, were 86): do PEDAL,
       BRAKE and HOP fit on your phone now, and is the size right?
 - [ ] Install the Android test build (0.14.1) on a real phone and say what
@@ -140,13 +152,41 @@ same change as the work.
       been played on the Xbox.
 
 - [ ] Slow-motion power-up.
-- [ ] District unlock screen, Brixton as the second district.
 - [ ] Bike garage and character customisation.
 - [ ] Daily challenges.
 - [ ] Recorded sound effects.
 - [ ] Separate music for the menu and for a Rush.
 - [ ] Puddle reflections of buildings and rider (planar or screen-space).
 - [ ] Haptics on iOS (navigator.vibrate is Android only).
+
+## Next for the districts
+
+- [ ] Capture sheet 29 (Soho fronts) and ask for sheets 30 to 35; run
+      `tools/art/make_sheet_art.py`; look at each district again.
+- [ ] Build the lighter page for the Claude link once more sheets are in
+      (it is at 15.53 of 16 MB): see TECHNICAL_ARCHITECTURE.md, "Size".
+- [ ] Models for the new people and props, once Philip says which way.
+- [ ] Trees and street furniture of their own for each district (they share
+      Camden's now).
+- [ ] The speed lines are stark in the dark of the tunnel at high speed:
+      dim them there, or leave them.
+- [ ] Batch two, after Philip has played batch one: Notting Hill carnival,
+      Westminster and the royal parks, Docklands.
+
+## Done in 0.15.0
+
+- [x] Philip (3 December, 17:15): "yeah go ahead with your recommendation".
+      District system: fixed order, 880 m of street and a 120 m tunnel,
+      pictures repainted in the tunnel, banner, bonus, unlock, "Start in"
+      button, `?district=`.
+- [x] The City: bankers' coffee queue, sprinting office workers, courier
+      race, crane load, painted fronts (sheet 27).
+- [x] South Bank: extra ramps, living statues, pigeons, the lifting bridge
+      and the river, painted fronts (sheet 28).
+- [x] Soho: night and neon, night buses, pedicabs, theatre queue, Chinatown
+      and the lion dance (all stand-in art).
+- [x] Fixed: a courier could never be beaten.
+- [x] 17 new simulation tests, 23 new browser checks.
 
 ## Done in 0.14.1
 

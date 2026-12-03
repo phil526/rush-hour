@@ -7,6 +7,7 @@
 //   ?nomodels    use placeholders even where a Blender model exists
 //   ?fps         show the frame-rate readout
 //   ?tv          the television layout an Xbox gets (bigger interface, safe area, controller tip)
+//   ?district=city|southbank|soho   start there, whether or not it has been reached
 
 import { GameStateManager } from './core/GameStateManager';
 import type { Quality } from './core/types';
@@ -32,6 +33,7 @@ try {
     fps: params.has('fps') || params.has('test'),
     tv: params.has('tv'),
     art: params.has('noart') ? false : undefined,
+    district: params.get('district') ?? undefined,
   });
   if (params.has('test')) (window as any).__ldn = game;
   // the Android app shell calls this for the phone's Back button (see android/.../MainActivity.java)

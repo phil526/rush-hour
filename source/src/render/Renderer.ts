@@ -5,8 +5,11 @@ import * as THREE from 'three';
 import { CFG } from '../core/config';
 import type { Quality } from '../core/types';
 import type { StreetMaterials } from './RoadView';
-import { BACKDROP, makeBackdropTexture, makeCoinTexture, makeFacadeAtlas, makeGlowTexture, makeLandmarkTexture, paintSky, makeLeafTexture, makeRoadTextures, makeSkyTexture, makeSoftShadowTexture, makeUnionFlagTexture, type FacadeAtlas, type RoadTextures } from './textures';
+import { BACKDROP, drawCodeSky, makeBackdropTexture, makeCoinTexture, makeFacadeAtlas, makeGlowTexture, makeLandmarkTexture, makeTunnelRoadTexture, paintSky, paintSkyStops, makeLeafTexture, makeRoadTextures, makeSkyTexture, makeSoftShadowTexture, makeUnionFlagTexture, type FacadeAtlas, type RoadTextures } from './textures';
 import type { SheetArt } from './sheetArt';
+import type { DistrictId } from '../world/districts';
+import { LOOKS, hexCss, rgbCss, type DistrictLook } from './districtLooks';
+import { makeDistrictBackdrop, paintDistrictAtlas, sampleSky, type DistrictArt } from './districtArt';
 
 export interface Materials extends StreetMaterials {
   prop: THREE.MeshStandardMaterial;      // obstacles
@@ -24,6 +27,10 @@ export interface Textures {
 // direction towards the sun: ahead and to the right, 36 degrees up (matches the sky texture)
 export const SUN_DIR = new THREE.Vector3(0.433, 0.588, -0.684).normalize();
 const FOG_COLOUR = 0xd3e6f1;
+/** How brightly the buildings show their own picture at night, when nothing else lights them. */
+const NIGHT_GLOW = 0.92;
+/** The parts a district is repainted in, one a frame: façades, road, sky, skyline. */
+export const PAINT_STEPS = 4;
 
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -40,6 +47,13 @@ export class Renderer {
   private ground: THREE.Mesh;
   private roadStandard: THREE.MeshStandardMaterial;
   private roadSimple: THREE.MeshLambertMaterial;
+  private hemi: THREE.HemisphereLight;
+  private atlasMat: THREE.MeshLambertMaterial;
+  private camdenArt: SheetArt | null = null;
+  private envTarget: THREE.WebGLRenderTarget | null = null;
+  private landmarkTexture: THREE.Texture | null = null;
+  /** The district the textures are painted for. */
+  district: DistrictId = 'camden';
   quality: Quality = 'medium';
   maxPixelRatio = 1.5;
   pixelRatio = 1;
@@ -60,6 +74,7 @@ export class Renderer {
 
     // ---- light: warm low sun plus cool sky fill
     const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9a8468, 1.25);
+    this.hemi = hemi;
     this.scene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xffe9c4, 2.5);
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -82,7 +97,8 @@ export class Renderer {
     // reflections of the sky on wet surfaces
     sky.mapping = THREE.EquirectangularReflectionMapping;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromEquirectangular(sky).texture;
+    this.envTarget = pmrem.fromEquirectangular(sky);
+    this.scene.environment = this.envTarget.texture;
     this.scene.environmentIntensity = 0.55;
     pmrem.dispose();
     sky.mapping = THREE.UVMapping;
@@ -90,9 +106,16 @@ export class Renderer {
     // ---- materials
     this.roadStandard = new THREE.MeshStandardMaterial({ map: road.map, roughnessMap: road.roughness, roughness: 1, metalness: 0, envMapIntensity: 1.5 });
     this.roadSimple = new THREE.MeshLambertMaterial({ map: road.map });
+    // the façades can shine with their own picture (the lit windows and signs of a street at night): black by day
+    this.atlasMat = new THREE.MeshLambertMaterial({ map: atlas.texture, vertexColors: true, side: THREE.DoubleSide, emissiveMap: atlas.texture, emissive: 0x000000 });
     this.materials = {
       road: this.roadStandard,
-      atlas: new THREE.MeshLambertMaterial({ map: atlas.texture, vertexColors: true, side: THREE.DoubleSide }),
+      atlas: this.atlasMat,
+      glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      halo: new THREE.MeshBasicMaterial({ map: this.textures.glowWhite, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      tunnelRoad: new THREE.MeshBasicMaterial({ color: 0xe6dfd2, map: makeTunnelRoadTexture((CFG.road.halfWidth + CFG.road.pavement) * 2, CFG.road.pavement, CFG.road.laneWidth, CFG.road.chunkLength) }),
+      veil: new THREE.MeshBasicMaterial({ color: FOG_COLOUR, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+      water: new THREE.MeshStandardMaterial({ color: 0x3f6f8a, roughness: 0.08, metalness: 0, envMapIntensity: 2.4, transparent: true, opacity: 0.9 }),
       color: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       shadow: new THREE.MeshBasicMaterial({ color: 0x0a1020, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       beacon: new THREE.MeshBasicMaterial({ color: 0xffb81a }),
@@ -108,7 +131,8 @@ export class Renderer {
     this.sky.renderOrder = -10;
     this.sky.frustumCulled = false;
     this.scene.add(this.sky);
-    this.landmarks = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ map: makeLandmarkTexture(), transparent: true, fog: false, depthWrite: false }));
+    this.landmarkTexture = makeLandmarkTexture();
+    this.landmarks = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ map: this.landmarkTexture, transparent: true, fog: false, depthWrite: false }));
     this.landmarks.renderOrder = -9;
     this.scene.add(this.landmarks);
 
@@ -153,23 +177,72 @@ export class Renderer {
    * Called once at start-up, before the street is built.
    */
   applyArt(art: SheetArt): void {
-    this.textures.atlas.paint(art);
-    this.roadTextures.paint(art);
-    const fog = '#' + FOG_COLOUR.toString(16).padStart(6, '0');
-    const rgb = `rgb(${(FOG_COLOUR >> 16) & 255},${(FOG_COLOUR >> 8) & 255},${FOG_COLOUR & 255})`;
-    paintSky(this.skyTexture, fog);
+    this.camdenArt = art;
+    for (let step = 0; step < PAINT_STEPS; step++) this.paintDistrict('camden', {}, step, true);
+  }
+
+  /** The sky's reflections on wet roads and paint, made again from the sky as it is now painted. */
+  private reflectSky(): void {
     this.skyTexture.mapping = THREE.EquirectangularReflectionMapping;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromEquirectangular(this.skyTexture).texture;
+    const target = pmrem.fromEquirectangular(this.skyTexture);
+    this.scene.environment = target.texture;
+    this.envTarget?.dispose();
+    this.envTarget = target;
     pmrem.dispose();
     this.skyTexture.mapping = THREE.UVMapping;
-    this.landmarks.geometry.dispose();
-    this.landmarks.geometry = new THREE.PlaneGeometry(BACKDROP.height * 3, BACKDROP.height);
+  }
+
+  /** Hang a picture at the far end of the road: three times as wide as it is high, or (Camden with no art) the old square one. */
+  private hang(map: THREE.Texture, wide: boolean): void {
+    if (wide !== this.backdrop) {
+      this.landmarks.geometry.dispose();
+      this.landmarks.geometry = wide ? new THREE.PlaneGeometry(BACKDROP.height * 3, BACKDROP.height) : new THREE.PlaneGeometry(900, 900);
+      this.backdrop = wide;
+    }
     const m = this.landmarks.material as THREE.MeshBasicMaterial;
-    m.map?.dispose();
-    m.map = makeBackdropTexture(art, rgb);
+    if (m.map && m.map !== map && m.map !== this.landmarkTexture) m.map.dispose();
+    m.map = map;
     m.needsUpdate = true;
-    this.backdrop = true;
+  }
+
+  /**
+   * Repaint the street's shared pictures for a district (0.15.0). It is done in `PAINT_STEPS` parts, one a frame,
+   * in the dark of the tunnel: 0 the façades, 1 the road, 2 the sky and its reflections, 3 the skyline.
+   * `art` is that district's painted pictures (Camden's own were given to `applyArt`). `first` is the paint at
+   * start-up, when Camden's code-drawn pictures are already there.
+   */
+  paintDistrict(id: DistrictId, art: DistrictArt, step: number, first = false): void {
+    const look = LOOKS[id], camden = this.camdenArt, atlas = this.textures.atlas;
+    const fog = id === 'camden' ? FOG_COLOUR : look.fog;
+    if (step === 0) {
+      if (id === 'camden') { if (!first) atlas.reset(); if (camden) atlas.paint(camden); }
+      else paintDistrictAtlas(atlas, id, art);
+      this.district = id;
+    } else if (step === 1) {
+      if (id === 'camden') { if (camden || !first) this.roadTextures.paint(camden); }
+      else this.roadTextures.paint(camden, look.road);
+    } else if (step === 2) {
+      if (id === 'camden') { if (camden) paintSky(this.skyTexture, hexCss(fog)); else if (!first) drawCodeSky(this.skyTexture); }
+      else paintSkyStops(this.skyTexture, hexCss(fog), art.skyline ? sampleSky(art.skyline) : look.sky, art.skyline ? null : look.clouds, look.stars);
+      if (id !== 'camden' || camden || !first) this.reflectSky();
+    } else if (step === 3) {
+      if (id === 'camden') { if (camden) this.hang(makeBackdropTexture(camden, rgbCss(fog)), true); else this.hang(this.landmarkTexture!, false); }
+      else this.hang(makeDistrictBackdrop(id, look, art), true);
+    }
+  }
+
+  /** Set the light, the haze and the brightness of the picture. Every part of a look that can be blended is set here. */
+  applyLook(l: DistrictLook): void {
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.setHex(l.fog); fog.near = l.fogNear; fog.far = l.fogFar;
+    (this.scene.background as THREE.Color).setHex(l.fog);
+    this.hemi.color.setHex(l.hemiSky); this.hemi.groundColor.setHex(l.hemiGround); this.hemi.intensity = l.hemi;
+    this.sun.color.setHex(l.sun); this.sun.intensity = l.sunPower;
+    this.renderer.toneMappingExposure = l.exposure;
+    this.scene.environmentIntensity = l.env;
+    (this.ground.material as THREE.MeshLambertMaterial).color.setHex(l.ground);
+    this.atlasMat.emissive.setScalar(l.night * NIGHT_GLOW);
   }
 
   resize(w: number, h: number): void {

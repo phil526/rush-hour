@@ -129,7 +129,10 @@ export class PlayerController {
       } else if (this.onRamp) {
         const left = this.onRamp;
         this.onRamp = null;
-        if (this.s >= left.sEnd - 0.05) {
+        if (left.def.down) {
+          // off the foot of a ramp that slopes down: back on the road
+          this.y = 0;
+        } else if (this.s >= left.sEnd - 0.05) {
           // rode off the lip: launch
           this.y = left.def.yMax;
           this.launch(P.rampLaunch, true);
@@ -182,6 +185,14 @@ export class PlayerController {
       this.trickProgress = 0;
       this.trickDuration = def.duration;
     }
+  }
+
+  /** Thrown up off the ground by something (the river under the lifting bridge). */
+  bounce(vy: number): void {
+    this.y = Math.max(this.y, 0.01);
+    this.onRamp = null;
+    this.speed = Math.max(this.speed, CFG.player.rampMinSpeed);
+    this.launch(vy, false);
   }
 
   private land(floor: number, ramp: Obstacle | null): void {

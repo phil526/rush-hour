@@ -82,6 +82,18 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .popup.info { color: #fff; background: rgba(18, 32, 63, 0.72); font-style: normal; font-size: 16px; animation-duration: 2.4s; }
 @keyframes popup { 0% { opacity: 0; transform: translateY(14px) scale(0.7); } 12% { opacity: 1; transform: translateY(0) scale(1.08); } 20% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
 
+/* The name of a district as the rider comes out of the tunnel into it (0.15.0). */
+.district-banner { position: absolute; left: 0; right: 0; top: 17%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 12px 12px; background: linear-gradient(90deg, rgba(11, 18, 38, 0), rgba(11, 18, 38, 0.78) 22%, rgba(11, 18, 38, 0.78) 78%, rgba(11, 18, 38, 0)); opacity: 0; pointer-events: none; }
+.district-banner b { font-size: 40px; line-height: 1; font-weight: 900; font-style: italic; letter-spacing: 0.02em; text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 var(--red), 0 6px 0 rgba(11, 18, 38, 0.6); }
+.district-banner span { font-size: 14px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.district-banner em { font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #9ff0b8; }
+.district-banner em:empty { display: none; }
+.district-banner.on { animation: district 3.4s forwards; }
+@keyframes district { 0% { opacity: 0; transform: translateX(-30%) skewX(-8deg); } 9% { opacity: 1; transform: translateX(2%) skewX(-8deg); } 14% { transform: none; } 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(22%); } }
+.btn.district { min-height: 40px; font-size: 14px; gap: 8px; }
+.btn.district span { font-weight: 700; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; }
+.btn.district i { font-style: normal; opacity: 0.8; }
+
 .warn { position: absolute; right: calc(12px + var(--sar)); top: calc(92px + var(--sat)); padding: 5px 9px; border-radius: 12px; background: var(--red); border: 2px solid #fff; font-size: 13px; font-weight: 900; letter-spacing: 0.04em; text-align: center; line-height: 1.15; animation: warn 0.5s infinite alternate; box-shadow: 0 3px 0 rgba(11, 18, 38, 0.4); }
 .warn b { display: inline-block; font-size: 15px; line-height: 1; margin-right: 5px; }
 @keyframes warn { to { transform: scale(1.08); background: #ff3350; } }

@@ -2,6 +2,136 @@
 
 Newest first. Dates are UK dates.
 
+## 0.15.0 (3 December 2026): three new districts, joined into one ride
+
+Philip said (17:11): "id like to build out 3 more stages , what ideas do you
+have", then (17:14) "would it be possible to do all 6 , what would be the
+downside ?" and (17:15) "yeah go ahead with your recommendation". The
+recommendation was all six stages in two batches. This is the first batch:
+the way districts are joined up, and stages 1 to 3. Stages 4 to 6 (Notting
+Hill carnival, Westminster and the royal parks, Docklands) follow once he
+has played these.
+
+**One ride, district after district**
+
+- The ride is still one endless road, but it now passes through four
+  districts in a fixed order: Camden, The City, South Bank, Soho, and round
+  to Camden again. Each is 880 m of street, then a 120 m tunnel to the next
+  (1,000 m in all).
+- Nothing is in the way in a tunnel: no obstacles, no traffic, only a line of
+  coins that weaves across the lanes. Ramps stop 70 m short of it.
+- Coming out of a tunnel the district's name comes up across the screen with
+  a line under it ("THE CITY / 8:59 AM. Everyone is late"), with a bonus of
+  500 points times the multiplier. The first time a district is reached it
+  also says "New district unlocked", and that is saved.
+- Once two districts have been reached, the home screen has a "Start in
+  Camden" button above PLAY. Pressing it steps through the districts reached
+  so far, and the street behind the menu changes to match. The choice is
+  remembered.
+- The first kilometre of a ride from Camden is exactly the street it was in
+  0.14.1 (a test compares the two).
+- Every district has its own light, haze, sky, road markings and puddles.
+  The picture fades into the dark of the tunnel and out into the next
+  district's light.
+
+**1. The City, 8:59 AM** (cold blue morning, glass towers, double yellow
+lines)
+
+- A queue of bankers waiting at a coffee cart instead of a bus queue (one
+  more person in it). Soak them: "Soaked 5 bankers!".
+- Office workers sprint across the road wherever they happen to be, coffee
+  in hand, not only at crossings. Like everyone on foot, they always leap
+  clear.
+- A bike courier rides in the left-hand gutter, outside every lane, so
+  nobody can run into them. Draw level and they race you for a few seconds,
+  staying just ahead. Pedal hard (or use a Rush) to get past: "Beat the
+  courier", 80 points times the multiplier.
+- The thing to duck under here is a bundle of steel beams swinging on a
+  crane's hook. Once the rider is through, the crane whips it up out of the
+  camera's way.
+- More taxis and vans at the kerb, no market stalls.
+
+**2. South Bank to Tower Bridge, sunset** (warm orange light, the river)
+
+- The trick stage: when a row leaves two lanes free, one of them often gets
+  a ramp.
+- Living statues stand dead still on the pavement, then step out.
+- Flocks of pigeons on the road go up in the rider's face. They cost
+  nothing.
+- Tourists and joggers on the crossings.
+- The set piece, always in the same place (about 490 m in): the road
+  crosses the river on a bridge that is lifting. Ride up the leaf and the
+  bike flies the gap: "Jumped the bridge", 300 points times the multiplier.
+  Riding straight off the leaf always clears it. The only way into the
+  water is to hop early or come down short on purpose: that is a splash, a
+  heart, and the river throws the rider out onto the far side. This is the
+  one new way to lose a heart in 0.15.0.
+
+**3. Soho and Chinatown, midnight in the rain** (night, neon lying on a wet
+road)
+
+- Neon shopfronts, more puddles, and shop lights reflected in the tarmac.
+- Half of the oncoming traffic is night buses (a quarter elsewhere).
+- Pedicabs, all fur and fairy lights, parked at the kerb.
+- Outside a theatre the queue is the audience, behind a rope on a red
+  carpet.
+- The set piece (about 280 to 480 m in): Chinatown, with a gate at each end
+  and lanterns strung across the street. In the middle a lion dance weaves
+  across the road with a drummer on each pavement. The lion only ever jumps
+  to a pavement and never hurts anyone.
+
+**What is painted and what is still temporary**
+
+- Painted (from Philip's ChatGPT sheets 27 and 28): the building fronts of
+  The City and the South Bank.
+- Temporary, drawn or built in code, and marked so in ASSET_MANIFEST.md:
+  Soho's building fronts; the lettering over the road, the wall tiles, the
+  sky and the skyline of all three districts; the banker, the living
+  statue, the lion, the drummers, the courier, the pigeons, the crane's
+  load, the pedicab, the coffee cart and the theatre rope; the tunnel; and
+  two new sounds (pigeons going up, arriving in a district).
+- Why: the art sheets are made in ChatGPT, which is reached through Philip's
+  Chrome, and Chrome was not connected for the whole of this work. Sheets
+  29 to 35 are listed in docs/ART_REQUESTS_PHASE2.md, ready to ask for.
+- No Higgsfield credits were spent.
+
+**Fixed on the way**
+
+- A courier could never be beaten: they matched whatever speed the rider
+  was doing, pedalling or not. They now race at the street's own speed, so
+  pedalling hard wins. Found by the new tests.
+
+**Size.** The page for the Claude link is 15.53 MB of its 16 MB. The two
+painted sheets fit; the seven still to come will not, so the Claude link
+will then carry some districts with their stand-in pictures and the full
+set will be on GitHub Pages and in the Android app.
+
+**How it was tested.** In the cloud, in headless Chromium drawing
+in software (Philip's PC, where long runs normally go, was offline). 68 of
+68 simulation tests, 17 of them new: the order of the districts and the
+tunnels, Camden's first kilometre unchanged, the title screen, the set
+pieces in their places, nothing solid and no traffic in a tunnel or on the
+lifting bridge, the district bonus, starting elsewhere, the bridge jump and
+a landing in the river, the lion, the City's people, the courier race,
+pigeons, statues, and a scripted rider covering 3 km from each new district
+without a knock (as well as the old 6 km rides, which now pass through
+every district). 347 of 347 browser checks, 23 of them new: a ride from
+Camden through the tunnel into The City (the repaint happens once, the
+banner, the unlock, no vehicle in the tunnel), the City's people, the
+"Start in" button appearing, stepping, moving the title street and being
+remembered, the bridge jump with no heart lost, Soho's gate, lion and
+drummers, and an unknown `?district=`. The whole suite passed twice: on
+the build, and on the page for the Claude link under its strict content
+security policy. Pictures of every district and set piece were looked at.
+In the browser checks the rider is the scripted one, riding at up to 76 mph
+with collisions off to reach each place quickly, so they show that things
+appear and work, not how they feel to play.
+Not tried on a real phone, tablet, Xbox or controller. The frame rate in
+the test browser (about 15 a second, drawn in software) says nothing about
+a phone: the repaint in the tunnel is split over four frames so it should
+not be felt, but only a real device can show that. Nothing has been heard:
+the test machine has no sound.
+
 ## 0.14.1 (30 November 2026): bigger touch buttons
 
 Philip said (22:51): "Can we make the buttons a little bit bigger? They

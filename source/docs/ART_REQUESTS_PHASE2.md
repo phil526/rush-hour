@@ -8,6 +8,16 @@ that replaces it, in the order that makes the biggest difference soonest.
 
 ## Where this stands (28 November 2026, version 0.6.0)
 
+**Update, 3 December 2026 (version 0.15.0):** three districts were added
+(The City, South Bank, Soho). Each needs three sheets: building fronts,
+"extras" (the lettering over the road and four wall tiles) and a skyline.
+Two are in the game as painted pictures: 27 (City fronts) and 28 (South
+Bank fronts). Seven are still to be made or captured, requests 24 to 30
+below; until then their places are filled by stand-ins drawn in code, marked
+temporary. They could not be fetched for 0.15.0 because Philip's Chrome was
+not connected. The terraced house sheet of request 21 would now be saved as
+sheet 36.
+
 **Update, 30 November 2026 (version 0.14.0):** the sheets that were waiting
 are now in the game as painted pictures on the street: 9 (road surfaces), 10
 (shopfronts), 12 (bridge and arches) and 17 (skyline). The HOP sign of
@@ -43,6 +53,11 @@ Philip yet.**
 | 24 Taxi driver turnaround, four views (0.11.0; Higgsfield, from the taxi driver on sheet 18) | rushhour_sheet_24_taxi_driver_turnaround.jpg | Yes: the input for his 3D model (`tools/rider3d/input/driver_taxi-*.png`) |
 | 25 Van driver turnaround (0.11.0; Higgsfield, from sheet 18) | rushhour_sheet_25_van_driver_turnaround.jpg | Yes: the input for his 3D model |
 | 26 Bus driver turnaround (0.11.0; Higgsfield, from sheet 18) | rushhour_sheet_26_bus_driver_turnaround.jpg | Yes: the input for his 3D model |
+| 22 The City: building fronts (0.15.0; ChatGPT) | rushhour_sheet_27_city_fronts.jpg | Yes, painted onto the City's buildings |
+| 23 South Bank: building fronts (0.15.0; ChatGPT) | rushhour_sheet_28_southbank_fronts.jpg | Yes, painted onto the South Bank's buildings |
+| 24 Soho: building fronts | rushhour_sheet_29_soho_fronts.jpg (not saved yet) | No: a stand-in drawn in code |
+| 25 to 27 Extras for each district | sheets 30 to 32 (not made yet) | No: stand-ins |
+| 28 to 30 Skyline for each district | sheets 33 to 35 (not made yet) | No: stand-ins |
 
 Added in version 0.11.0: the angry drivers. Philip asked for character
 models for the people hanging out of the taxi, the van and the bus. The
@@ -625,10 +640,102 @@ its own front doors). A sheet of their own would look better.
 > Create a sheet of four London terraced house fronts for my mobile game Rush Hour, in exactly the painted style of the attached shopfront sheet. Show them side by side as flat, straight-on orthographic front elevations at the same scale, joined in one terrace with no gaps, on a plain light grey background. Each house is three storeys with a low parapet: a front door with a fanlight and two or three steps, a sash window beside it, and two floors of two sash windows above with white stone lintels. 1. Yellow London stock brick with a red door. 2. Red brick with a navy door. 3. White painted stucco with a teal door and black railings. 4. Dark brown brick with a yellow door and a window box of flowers. Warm evening light, glowing windows, saturated colours, no people, no cars, no text, no house numbers, no logos. Wide landscape image, high resolution.
 
 **How it goes into the game.** Saved as
-`art/sheets/rushhour_sheet_27_terraces.jpg`, cut into four fronts by
+`art/sheets/rushhour_sheet_36_terraces.jpg`, cut into four fronts by
 `tools/art/make_sheet_art.py` (a new `ldn_art_terraces.jpg`), and drawn into
 the `terrace0` and `terrace1` cells by `FacadeAtlas.paint()` in place of the
 made-up houses. No Blender work.
+
+---
+
+## 22 to 30. The three new districts (0.15.0)
+
+Added 3 December 2026. Philip approved six new stages in two batches; the
+first three are in the game as version 0.15.0. Each district takes three
+sheets, all in the painted style of the Camden sheets (10, 12 and 17). The
+rules for every one of them: flat, straight-on views; no people, no
+vehicles; **no real company names, no real logos, no real transport
+symbols**; any lettering is short, made up and in English.
+
+How a sheet goes into the game: save the screenshot in `art/sheets/` under
+the name given, run `python3 tools/art/make_sheet_art.py`, build. No code
+changes and no Blender work. The layout matters, because the pictures are
+cut by position:
+
+- **Fronts** (2:1): six building fronts side by side at the same scale,
+  joined with no gaps, each from roof line to pavement, with the pavement
+  filling the bottom 7% of the picture.
+- **Extras** (2:1): across the top quarter, one long strip of lettering to
+  go on whatever spans the road; beneath it, four square tiles in a row,
+  each able to repeat without a visible seam.
+- **Skyline** (3:1): sky over a skyline, the skyline in the bottom third,
+  fading into haze at the bottom edge.
+
+### 22. The City: building fronts (made, sheet 27, in the game)
+
+Six fronts in a bright morning: a glass office (HARGREAVE & PIKE) with a
+revolving door, a stone bank with a clock (MERCER'S BANK), a coffee shop
+with a striped awning (FLAT WHITE CITY), a black and white timbered pub (THE
+QUILL & LEDGER), an iron and glass market arcade (POULTRY LANE MARKET) and a
+second glass office (ONE CORNHILL YARD). The names are the sheet's own and
+made up; nobody has searched for clashes with real businesses.
+
+### 23. South Bank: building fronts (made, sheet 28, in the game)
+
+Six fronts at sunset: a concrete arts centre (RIVERSIDE HALL), a graffiti
+undercroft with a skate ramp, a bookstall under a striped awning (BRIDGE
+BOOKS), a brick wharf warehouse with a hoist (TIDE GALLERY), an ice-cream
+kiosk (99 FLAKES) and a blue-fronted fish restaurant (THE SALTY PIER). Made
+up names, not searched for clashes.
+
+### 24. Soho: building fronts (sheet 29)
+
+> Create a sheet of six London building fronts for my mobile game Rush Hour, in exactly the painted style of the attached shopfront sheets. Night in Soho, in the rain. Show them side by side as flat, straight-on orthographic front elevations at the same scale, joined in one row with no gaps, each from its roof line down to the pavement, with a strip of wet pavement filling the bottom 7% of the picture, on a plain dark background. 1. A noodle bar with a pink neon sign reading NOODLES. 2. A small theatre with a lit canopy of bulbs and blank poster frames. 3. A record shop with a cyan neon sign reading RECORDS. 4. A late-night cafe with a yellow neon cup. 5. A jazz club with a red door and a blue neon trumpet. 6. A bakery in Chinatown with red and gold woodwork and round paper lanterns. Upper floors are dark brick with a few lit windows. Glowing neon, deep blue shadows, saturated colours, no people, no cars, no real shop names, no logos, no Chinese characters. Wide landscape image, 2:1, high resolution.
+
+Saved as `art/sheets/rushhour_sheet_29_soho_fronts.jpg`.
+
+### 25. The City: extras (sheet 30)
+
+> Create a texture sheet for my mobile game Rush Hour in the painted style of the attached sheets, on a plain light grey background, 2:1 landscape. Across the top quarter: one long, flat, straight-on strip showing a glass and steel footbridge between two office towers, with the words THE CITY in tall silver letters along it. Beneath it, a row of four square tiles, each drawn flat and straight-on so it can repeat without a visible seam: 1. blue-green glass curtain wall with thin steel mullions; 2. pale Portland stone blocks; 3. dark polished granite; 4. a grey flat roof with vents. Cold blue morning light, no people, no logos.
+
+Saved as `art/sheets/rushhour_sheet_30_city_extras.jpg`.
+
+### 26. South Bank: extras (sheet 31)
+
+> Create a texture sheet for my mobile game Rush Hour in the painted style of the attached sheets, on a plain light grey background, 2:1 landscape. Across the top quarter: one long, flat, straight-on strip showing a riveted iron railway bridge painted dark red, with the words SOUTH BANK in cream letters along it. Beneath it, a row of four square tiles, each drawn flat and straight-on so it can repeat without a visible seam: 1. board-marked grey concrete; 2. weathered yellow London brick; 3. dark wharf timber planks; 4. a slate roof. Warm sunset light, no people, no logos.
+
+Saved as `art/sheets/rushhour_sheet_31_southbank_extras.jpg`.
+
+### 27. Soho: extras (sheet 32)
+
+> Create a texture sheet for my mobile game Rush Hour in the painted style of the attached sheets, on a plain dark background, 2:1 landscape. Across the top quarter: one long, flat, straight-on strip showing the top beam of a Chinatown gate, red lacquer with gold trim and green roof tiles, with the single word CHINATOWN in gold capital letters in English and no other writing. Beneath it, a row of four square tiles, each drawn flat and straight-on so it can repeat without a visible seam: 1. dark wet brick at night; 2. painted black shopfront timber; 3. glazed green roof tiles; 4. a dark flat roof. Night, rain, no people, no logos, no Chinese characters.
+
+Saved as `art/sheets/rushhour_sheet_32_soho_extras.jpg`.
+
+### 28. The City: skyline (sheet 33)
+
+> Create a wide backdrop for my mobile game Rush Hour in the painted style of the attached skyline sheet, 3:1 landscape. A clear, cold blue morning sky with a low pale sun and a few thin clouds. In the bottom third, a skyline of invented glass towers of different shapes and a few cranes, with one old stone dome among them, fading into pale haze at the bottom edge. No text, no logos, no real buildings copied exactly.
+
+Saved as `art/sheets/rushhour_sheet_33_city_skyline.jpg`.
+
+### 29. South Bank: skyline (sheet 34)
+
+> Create a wide backdrop for my mobile game Rush Hour in the painted style of the attached skyline sheet, 3:1 landscape. A sunset sky, orange at the horizon rising through pink to deep blue, with long thin clouds lit from below. In the bottom third, a river skyline in silhouette: a big observation wheel, a clock tower, the two towers of a bascule bridge, warehouses and cranes, fading into warm haze at the bottom edge. No text, no logos.
+
+Saved as `art/sheets/rushhour_sheet_34_southbank_skyline.jpg`.
+
+### 30. Soho: skyline (sheet 35)
+
+> Create a wide backdrop for my mobile game Rush Hour in the painted style of the attached skyline sheet, 3:1 landscape. A rainy night sky, deep blue-violet with low clouds lit pink and orange from the city below, and a faint moon. In the bottom third, a skyline of dark rooftops, chimney pots, a tall thin tower with a ring of lights near its top, and scattered lit windows, fading into a violet glow at the bottom edge. No text, no logos.
+
+Saved as `art/sheets/rushhour_sheet_35_soho_skyline.jpg`.
+
+### Characters and props of the new districts (not requested yet)
+
+The banker, the living statue, the lion and its two drummers, the courier,
+the pigeons, the crane's load, the pedicab, the coffee cart and the theatre
+rope are code-made placeholders. Philip has not yet said whether they
+should become Blender models from a ChatGPT sheet (as the eight pedestrians
+were) or generated character models (Higgsfield credits: ask first).
 
 ---
 

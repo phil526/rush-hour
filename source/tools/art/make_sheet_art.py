@@ -76,3 +76,28 @@ save(row, 'ldn_art_surfaces.jpg', 86)
 # --- sheet 17: sky and skyline, 2061 x 687 -> 1600 wide
 s17 = sheet('rushhour_sheet_17_skyline.jpg')
 save(s17.resize((1600, round(1600 * s17.size[1] / s17.size[0])), Image.LANCZOS), 'ldn_art_skyline.jpg', 82)
+
+# --- 0.15.0: the districts after Camden. Each has up to three sheets; any that is not there yet is simply skipped
+# (the game then draws that part in code: src/render/districtArt.ts).
+#   <n>_<district>_fronts    six fronts side by side, roof to pavement, with a strip of pavement along the foot
+#   <n>_<district>_extras    a long lettered panel across the top, four square swatches in a row beneath it
+#   <n>_<district>_skyline   sky and skyline, three times as wide as it is high
+DISTRICT_SHEETS = {
+    'city': ('rushhour_sheet_27_city_fronts.jpg', 'rushhour_sheet_30_city_extras.jpg', 'rushhour_sheet_33_city_skyline.jpg'),
+    'southbank': ('rushhour_sheet_28_southbank_fronts.jpg', 'rushhour_sheet_31_southbank_extras.jpg', 'rushhour_sheet_34_southbank_skyline.jpg'),
+    'soho': ('rushhour_sheet_29_soho_fronts.jpg', 'rushhour_sheet_32_soho_extras.jpg', 'rushhour_sheet_35_soho_skyline.jpg'),
+}
+# the pavement starts at this fraction of a fronts sheet's height (638 of 687 px)
+FRONTS_FOOT = 638 / 687
+for district, (fronts, extras, skyline) in DISTRICT_SHEETS.items():
+    if os.path.exists(os.path.join(SHEETS, fronts)):
+        f = sheet(fronts)
+        f = f.crop((0, 0, f.size[0], round(f.size[1] * FRONTS_FOOT)))
+        # two fronts share a 512 px cell of the atlas, so 1536 px across six of them loses nothing
+        save(f.resize((1536, round(1536 * f.size[1] / f.size[0])), Image.LANCZOS), f'ldn_art_{district}_fronts.jpg', 80)
+    if os.path.exists(os.path.join(SHEETS, extras)):
+        e = sheet(extras)
+        save(e.resize((1024, round(1024 * e.size[1] / e.size[0])), Image.LANCZOS), f'ldn_art_{district}_extras.jpg', 80)
+    if os.path.exists(os.path.join(SHEETS, skyline)):
+        k = sheet(skyline)
+        save(k.resize((1600, round(1600 * k.size[1] / k.size[0])), Image.LANCZOS), f'ldn_art_{district}_skyline.jpg', 82)

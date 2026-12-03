@@ -12,9 +12,15 @@ import { CFG } from '../core/config';
 import { Rng } from '../core/rng';
 import type { Pose } from '../core/types';
 import { localPoint, type Chunk, type ChunkKind, type ThemeId, curvatureOf } from '../world/RoadPath';
+import { DISTRICTS, type DistrictId } from '../world/districts';
 import type { World } from '../world/World';
 import { GeoBuilder, type UvRect, type Vec3 } from './geo';
 import type { FacadeAtlas } from './textures';
+import { TUNNEL, buildBascule, buildLion, buildSpan, buildTunnel, dressDistrict, type Parts } from './districtStreets';
+import { Layout, type KitLookup } from './streetLayout';
+
+export { Layout, type KitLookup };
+const kitMatrix = new THREE.Matrix4();
 
 const L = CFG.road.chunkLength;
 const HALF = CFG.road.halfWidth;
@@ -31,55 +37,26 @@ export interface StreetMaterials {
   color: THREE.Material;
   shadow: THREE.Material;
   beacon: THREE.MeshBasicMaterial;
+  /** Things that shine by themselves, drawn in their own colours: tunnel lamps, neon, lanterns (0.15.0). */
+  glow: THREE.Material;
+  /** Soft discs of light round them. */
+  halo: THREE.Material;
+  /** The road inside a tunnel. */
+  tunnelRoad: THREE.Material;
+  /** The light at the end of a tunnel. */
+  veil: THREE.MeshBasicMaterial;
+  /** The river. */
+  water: THREE.Material;
 }
 
-interface Template { atlas: THREE.BufferGeometry; color: THREE.BufferGeometry; }
+/** The merged geometries of one kind of road segment. The last four are only there when the segment has any (0.15.0). */
+interface Template { atlas: THREE.BufferGeometry; color: THREE.BufferGeometry; tall?: THREE.BufferGeometry; glow?: THREE.BufferGeometry; halo?: THREE.BufferGeometry; water?: THREE.BufferGeometry; tunnel?: boolean; }
 interface ChunkView { key: string; group: THREE.Group; feature: THREE.Object3D | null; featureKind: string; }
 
-/** Looks up a prop from the Blender street kit by its object name (null = not available: use the code-made one). */
-export type KitLookup = (name: string) => THREE.BufferGeometry | null;
-
-const kitMatrix = new THREE.Matrix4();
-const kitQuat = new THREE.Quaternion();
-const kitPos = new THREE.Vector3();
-const kitScale = new THREE.Vector3();
-const UP = new THREE.Vector3(0, 1, 0);
+const CAMDEN_THEMES = new Set<ThemeId>(DISTRICTS.camden.themes);
 
 const lp = { x: 0, z: 0, heading: 0 };
 const pose: Pose = { x: 0, y: 0, z: 0, heading: 0 };
-
-/** Helpers for placing things along a (possibly curved) segment in its local frame. */
-class Layout {
-  constructor(readonly k: number, readonly color: GeoBuilder, readonly atlasGeo: GeoBuilder, readonly atlas: FacadeAtlas, readonly rng: Rng, readonly kit: KitLookup | null = null) {}
-  /**
-   * Stand a Blender prop on the street: its origin goes to (s, x, y) and it is
-   * turned by `turn` on top of the road's own direction (a prop's front faces
-   * up the road at turn 0; `side * Math.PI / 2` turns it to face the carriageway).
-   * Returns false if the kit does not have it, so the caller can build the old one.
-   */
-  prop(name: string, s: number, x: number, y: number, turn = 0, scale = 1): boolean {
-    const geo = this.kit?.(name);
-    if (!geo) return false;
-    localPoint(this.k, s, x, lp);
-    kitMatrix.compose(kitPos.set(lp.x, y, lp.z), kitQuat.setFromAxisAngle(UP, this.rot(s) + turn), kitScale.setScalar(scale));
-    this.color.addColoured(geo, kitMatrix);
-    return true;
-  }
-  P(s: number, x: number, y: number): Vec3 { localPoint(this.k, s, x, lp); return [lp.x, y, lp.z]; }
-  rot(s: number): number { return -this.k * s; }
-  box(w: number, h: number, d: number, s: number, x: number, y: number, col: number, extraRot = 0): void {
-    localPoint(this.k, s, x, lp);
-    this.color.box(w, h, d, lp.x, y, lp.z, col, this.rot(s) + extraRot);
-  }
-  cyl(rt: number, rb: number, h: number, s: number, x: number, y: number, col: number, seg = 8): void {
-    localPoint(this.k, s, x, lp);
-    this.color.cyl(rt, rb, h, lp.x, y, lp.z, col, seg);
-  }
-  ball(r: number, s: number, x: number, y: number, col: number, sy = 1, shade = 0, detail = 1): void {
-    localPoint(this.k, s, x, lp);
-    this.color.ball(r, lp.x, y, lp.z, col, sy, detail, shade);
-  }
-}
 
 export class RoadView {
   readonly group = new THREE.Group();
@@ -87,16 +64,33 @@ export class RoadView {
   private roadGeo = new Map<ChunkKind, THREE.BufferGeometry>();
   private pool = new Map<string, THREE.Group[]>();
   private views = new Map<number, ChunkView>();
-  private bridgePool: THREE.Object3D[] = [];
-  private zebraPool: THREE.Object3D[] = [];
+  /** Spare landmark features (bridges, crossings, set pieces), by kind. */
+  private featurePool = new Map<string, THREE.Object3D[]>();
   private bridgeGeo: Template | null = null;
   private zebraGeo: THREE.BufferGeometry | null = null;
+  private spans = new Map<string, Parts>();
   private generation = -1;
+  /**
+   * How many districts into the ride the street is drawn for (0.15.0). Segments of a later district are not shown
+   * until the pictures have been repainted for it, in the tunnel: the game sets this then.
+   */
+  showLap = 0;
+  /** Templates waiting to be built a few at a time, so that arriving in a district does not hitch. */
+  private queue: [ChunkKind, ThemeId, number][] = [];
+  /** The light at each end of a tunnel: the way in (seen looking back) and the way out. */
+  readonly veilIn: THREE.Mesh;
+  readonly veilOut: THREE.Mesh;
   shadows = false;
   /** Set by the game once the Blender street kit has loaded. */
   kit: KitLookup | null = null;
 
-  constructor(private mats: StreetMaterials, private atlas: FacadeAtlas) {}
+  constructor(private mats: StreetMaterials, private atlas: FacadeAtlas) {
+    const plane = new THREE.PlaneGeometry(TUNNEL.half * 2, TUNNEL.height);
+    plane.translate(0, TUNNEL.height / 2, 0);
+    this.veilIn = new THREE.Mesh(plane, mats.veil.clone());
+    this.veilOut = new THREE.Mesh(plane, mats.veil.clone());
+    for (const v of [this.veilIn, this.veilOut]) { v.matrixAutoUpdate = false; v.renderOrder = 4; v.visible = false; this.group.add(v); }
+  }
 
   /** Match the visible segments to the simulation's road. */
   sync(world: World): void {
@@ -109,6 +103,7 @@ export class RoadView {
     const live = new Set<number>();
     for (const ch of chunks) {
       if (ch.index > maxIndex) break;
+      if (ch.lap > this.showLap) break;       // the next district: not until its pictures are painted
       live.add(ch.index);
       if (!this.views.has(ch.index)) this.acquire(ch, world);
     }
@@ -120,31 +115,73 @@ export class RoadView {
     for (const [index] of this.views) this.release(index);
     this.pool.clear();
     this.templates.clear();
-    this.zebraPool.length = 0;
+    this.featurePool.clear();
     this.zebraGeo = null;
+    this.spans.clear();
+    this.queue.length = 0;
     this.generation = -1;
   }
 
-  /** Build every template up front so nothing hitches mid-run. */
-  prewarm(): void {
+  /** Build every template of a district up front so nothing hitches mid-run. */
+  prewarm(district: DistrictId = 'camden'): void {
     const kinds: ChunkKind[] = ['straight', 'left', 'right'];
-    const themes: ThemeId[] = ['highstreet', 'lock', 'terrace', 'canal', 'market'];
-    for (const k of kinds) { this.road(k); for (const t of themes) for (let v = 0; v < 2; v++) this.template(k, t, v); }
-    this.bridge(); this.zebra();
+    for (const k of kinds) { this.road(k); for (const t of this.themesOf(district)) for (let v = 0; v < 2; v++) this.template(k, t, v); }
+    if (district === 'camden') this.bridge();
+    this.zebra();
+    for (let i = 0; i < 3; i++) this.template('straight', 'highstreet', 0, i);
+  }
+
+  /** Every street of a district, its set piece's included. */
+  private themesOf(district: DistrictId): ThemeId[] {
+    return district === 'southbank' ? [...DISTRICTS.southbank.themes, 'crossing'] : district === 'soho' ? [...DISTRICTS.soho.themes, 'chinatown'] : DISTRICTS[district].themes;
+  }
+
+  /** Queue a district's templates to be built a few at a time (`idle`), on the way to it. */
+  prepare(district: DistrictId): void {
+    const kinds: ChunkKind[] = ['straight', 'left', 'right'];
+    this.queue.length = 0;
+    for (const t of this.themesOf(district)) for (const k of kinds) for (let v = 0; v < 2; v++) {
+      if (t === 'crossing' || t === 'chinatown') { if (k !== 'straight') continue; }
+      if (!this.templates.has(`${k}|${t}|${v}`)) this.queue.push([k, t, v]);
+    }
+  }
+
+  /** Build one queued template. Returns how many are still waiting. */
+  idle(): number {
+    const next = this.queue.shift();
+    if (next) this.template(next[0], next[1], next[2]);
+    return this.queue.length;
+  }
+
+  /** Let go of a district's templates once it is behind the rider (they are made again if the ride comes back round). */
+  drop(district: DistrictId): void {
+    const themes = new Set<string>(this.themesOf(district));
+    for (const [key, t] of this.templates) {
+      if (!themes.has(key.split('|')[1])) continue;
+      if ([...this.views.values()].some(v => v.key === key)) continue;      // still on screen
+      for (const g of [t.atlas, t.color, t.tall, t.glow, t.halo, t.water]) g?.dispose();
+      this.templates.delete(key);
+      this.pool.delete(key);
+    }
   }
 
   private acquire(ch: Chunk, world: World): void {
-    const key = `${ch.kind}|${ch.theme}|${ch.variant}`;
+    const key = ch.tunnel >= 0 ? `straight|tunnel|${ch.tunnel}` : `${ch.kind}|${ch.theme}|${ch.variant}`;
     let group = this.pool.get(key)?.pop();
     if (!group) {
-      const t = this.template(ch.kind, ch.theme, ch.variant);
+      const t = this.template(ch.kind, ch.theme, ch.variant, ch.tunnel);
       group = new THREE.Group();
-      const road = new THREE.Mesh(this.road(ch.kind), this.mats.road);
+      const road = new THREE.Mesh(this.road(ch.kind), t.tunnel ? this.mats.tunnelRoad : this.mats.road);
       const atlas = new THREE.Mesh(t.atlas, this.mats.atlas);
       const color = new THREE.Mesh(t.color, this.mats.color);
       road.receiveShadow = true; atlas.receiveShadow = true; color.receiveShadow = true;
-      atlas.castShadow = true; color.castShadow = true;
+      atlas.castShadow = true; color.castShadow = !t.tunnel;
+      road.userData.tunnel = !!t.tunnel;
       group.add(road, atlas, color);
+      if (t.tall) group.add(new THREE.Mesh(t.tall, this.mats.atlas));
+      if (t.water) { const w = new THREE.Mesh(t.water, this.mats.water); w.renderOrder = 1; group.add(w); }
+      if (t.glow) group.add(new THREE.Mesh(t.glow, this.mats.glow));
+      if (t.halo) { const h = new THREE.Mesh(t.halo, this.mats.halo); h.renderOrder = 3; group.add(h); }
       group.matrixAutoUpdate = false;
     }
     group.position.set(ch.x0, 0, ch.z0);
@@ -153,15 +190,54 @@ export class RoadView {
     this.group.add(group);
 
     let feature: THREE.Object3D | null = null;
+    const featureKind = ch.feature === 'bridge' ? `bridge:${ch.district}` : ch.feature;
     if (ch.feature !== 'none') {
-      feature = ch.feature === 'bridge' ? (this.bridgePool.pop() ?? this.makeBridge()) : (this.zebraPool.pop() ?? this.makeZebra());
+      feature = this.featurePool.get(featureKind)?.pop() ?? this.makeFeature(ch.feature, ch.district);
       world.path.pose(ch.s0 + L / 2, 0, 0, pose);
       feature.position.set(pose.x, 0, pose.z);
       feature.rotation.y = -pose.heading;
       feature.updateMatrix();
       this.group.add(feature);
     }
-    this.views.set(ch.index, { key, group, feature, featureKind: ch.feature });
+    // the light at each end of a tunnel stands in its first and last segments
+    if (ch.tunnel === 0 || ch.tunnel === 2) {
+      const veil = ch.tunnel === 0 ? this.veilIn : this.veilOut;
+      world.path.pose(ch.tunnel === 0 ? ch.s0 + 0.6 : ch.s0 + L - 0.6, 0, 0, pose);
+      veil.position.set(pose.x, 0, pose.z);
+      veil.rotation.y = -pose.heading;
+      veil.updateMatrix();
+      veil.visible = true;
+      veil.userData.chunk = ch.index;
+    }
+    this.views.set(ch.index, { key, group, feature, featureKind });
+  }
+
+  private makeFeature(kind: string, district: DistrictId): THREE.Object3D {
+    if (kind === 'zebra') return this.makeZebra();
+    if (kind === 'bridge' && district === 'camden') return this.makeBridge();
+    const key = kind === 'bridge' ? `bridge:${district}` : kind;
+    let parts = this.spans.get(key);
+    if (!parts) {
+      parts = kind === 'bascule' ? buildBascule(this.atlas) : kind === 'lion' ? buildLion(this.atlas) : buildSpan(district, this.atlas);
+      this.spans.set(key, parts);
+    }
+    const g = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry | undefined, mat: THREE.Material, cast: boolean, order = 0) => {
+      if (!geo) return;
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = cast; m.renderOrder = order;
+      g.add(m);
+    };
+    add(parts.atlas, this.mats.atlas, true); add(parts.color, this.mats.color, true);
+    add(parts.water, this.mats.water, false, 1); add(parts.glow, this.mats.glow, false); add(parts.halo, this.mats.halo, false, 3);
+    if (kind === 'bridge') {
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(FRONT * 2, parts.shadow ?? 8), this.mats.shadow);
+      sh.rotation.x = -Math.PI / 2; sh.position.y = KERB + 0.02; sh.renderOrder = 2;
+      sh.updateMatrix();
+      g.add(sh);
+    }
+    g.matrixAutoUpdate = false;
+    return g;
   }
 
   private release(index: number): void {
@@ -173,8 +249,11 @@ export class RoadView {
     list.push(v.group);
     if (v.feature) {
       this.group.remove(v.feature);
-      (v.featureKind === 'bridge' ? this.bridgePool : this.zebraPool).push(v.feature);
+      let spare = this.featurePool.get(v.featureKind);
+      if (!spare) { spare = []; this.featurePool.set(v.featureKind, spare); }
+      spare.push(v.feature);
     }
+    for (const veil of [this.veilIn, this.veilOut]) if (veil.userData.chunk === index) { veil.visible = false; veil.userData.chunk = -1; }
     this.views.delete(index);
   }
 
@@ -216,21 +295,29 @@ export class RoadView {
 
   // -------------------------------------------------------------- templates
 
-  private template(kind: ChunkKind, theme: ThemeId, variant: number): Template {
-    const key = `${kind}|${theme}|${variant}`;
+  private template(kind: ChunkKind, theme: ThemeId, variant: number, tunnel = -1): Template {
+    const key = tunnel >= 0 ? `straight|tunnel|${tunnel}` : `${kind}|${theme}|${variant}`;
     let t = this.templates.get(key);
     if (t) return t;
-    const rng = new Rng(theme.length * 977 + variant * 131 + kind.length * 17 + 5);
-    const lay = new Layout(curvatureOf(kind), new GeoBuilder(), new GeoBuilder(), this.atlas, rng, this.kit);
+    const rng = new Rng(theme.length * 977 + variant * 131 + kind.length * 17 + 5 + (CAMDEN_THEMES.has(theme) ? 0 : theme.charCodeAt(0) * 53 + theme.charCodeAt(2) * 7));
+    const lay = new Layout(tunnel >= 0 ? 0 : curvatureOf(kind), new GeoBuilder(), new GeoBuilder(), this.atlas, rng, this.kit);
+    if (tunnel >= 0 || !CAMDEN_THEMES.has(theme)) {
+      // the tunnel between two districts, or a street of one of the districts after Camden (districtStreets.ts)
+      if (tunnel >= 0) buildTunnel(lay, tunnel); else dressDistrict(this, lay, theme, variant);
+      const some = (b: GeoBuilder) => (b.vertexCount ? b.build() : undefined);
+      t = { atlas: lay.atlasGeo.build(), color: lay.color.build(), tall: some(lay.tall), glow: some(lay.glow), halo: some(lay.halo), water: some(lay.water), tunnel: tunnel >= 0 };
+      this.templates.set(key, t);
+      return t;
+    }
 
-    const sides: Record<ThemeId, [string, string]> = {
+    const sides: Partial<Record<ThemeId, [string, string]>> = {
       highstreet: ['shops', 'shops'],
       lock: ['arches', 'shops'],
       terrace: ['terrace', 'terrace'],
       canal: ['canal', 'terrace'],
       market: ['market', 'shops'],
     };
-    let [left, right] = sides[theme];
+    let [left, right] = sides[theme]!;
     if (variant === 1 && theme !== 'highstreet' && theme !== 'terrace') [left, right] = [right, left];
     this.dressSide(lay, -1, left, variant);
     this.dressSide(lay, 1, right, variant);
@@ -241,7 +328,7 @@ export class RoadView {
     return t;
   }
 
-  private building(lay: Layout, s0: number, s1: number, side: number, depth: number, height: number, cell: string, tint: number, sideCell = 'brick'): void {
+  building(lay: Layout, s0: number, s1: number, side: number, depth: number, height: number, cell: string, tint: number, sideCell = 'brick'): void {
     const f = side * FRONT, bk = side * (FRONT + depth);
     const F0 = lay.P(s0, f, 0), F1 = lay.P(s1, f, 0), B0 = lay.P(s0, bk, 0), B1 = lay.P(s1, bk, 0);
     const up = (p: Vec3, y: number): Vec3 => [p[0], y, p[2]];
@@ -254,7 +341,7 @@ export class RoadView {
     g.quad(F1, B1, up(B1, height), up(F1, height), tint, a.rect(sideCell));
   }
 
-  private awning(lay: Layout, s0: number, s1: number, side: number, col: number): void {
+  awning(lay: Layout, s0: number, s1: number, side: number, col: number): void {
     const n = 8, y1 = 2.42, y0 = 2.02, out = 1.25;
     for (let i = 0; i < n; i++) {
       const a = s0 + 0.4 + ((s1 - s0 - 0.8) * i) / n, b = s0 + 0.4 + ((s1 - s0 - 0.8) * (i + 1)) / n;
@@ -299,7 +386,7 @@ export class RoadView {
     } else if (kit === 'arches') {
       // With the painted arches (sheet 12) the viaduct is three lengths of three arches each, and a little lower,
       // which is the shape they were painted in; the code-drawn arches are five 8 m bays.
-      const painted = lay.atlas.art, top = painted ? 6.9 : 8.6, up = top - 8.6;
+      const painted = lay.atlas.sheets, top = painted ? 6.9 : 8.6, up = top - 8.6;
       if (painted) for (let i = 0; i < 3; i++) this.building(lay, (i * L) / 3, ((i + 1) * L) / 3, side, 11, top, 'arches', 0xffffff, 'brickYellow');
       else for (let i = 0; i < 5; i++) {
         const s0 = i * 8, s1 = s0 + 8;
@@ -396,7 +483,7 @@ export class RoadView {
 
   // ------------------------------------------------------- street furniture
 
-  private tree(lay: Layout, s: number, x: number, baseY: number, scale: number): void {
+  tree(lay: Layout, s: number, x: number, baseY: number, scale: number): void {
     const rng = lay.rng;
     if (lay.kit) {
       // three Blender trees: mostly autumn planes, some green, some young red ones
@@ -415,7 +502,7 @@ export class RoadView {
     lay.ball(1.0 * scale, s + 0.3 * scale, x - 0.9 * scale, top + 0.6 * scale, rng.pick(AUTUMN), 0.85, 0.4);
   }
 
-  private lamp(lay: Layout, s: number, x: number, side: number, flag: boolean): void {
+  lamp(lay: Layout, s: number, x: number, side: number, flag: boolean): void {
     if (!lay.prop('LDN_Prop_Lamp', s, x, KERB)) {
       lay.cyl(0.11, 0.16, 0.9, s, x, KERB + 0.45, BLACK, 8);
       lay.cyl(0.06, 0.08, 4.6, s, x, KERB + 3.2, BLACK, 8);
@@ -436,21 +523,21 @@ export class RoadView {
     }
   }
 
-  private bollard(lay: Layout, s: number, x: number): void {
+  bollard(lay: Layout, s: number, x: number): void {
     if (lay.prop('LDN_Prop_Bollard', s, x, KERB)) return;
     lay.cyl(0.085, 0.11, 0.85, s, x, KERB + 0.42, BLACK, 8);
     lay.cyl(0.115, 0.115, 0.06, s, x, KERB + 0.8, GOLD, 8);
     lay.ball(0.1, s, x, KERB + 0.92, GOLD, 0.9, 0, 0);
   }
 
-  private bin(lay: Layout, s: number, x: number): void {
+  bin(lay: Layout, s: number, x: number): void {
     if (lay.prop('LDN_Prop_Bin', s, x, KERB)) return;
     lay.cyl(0.3, 0.27, 0.95, s, x, KERB + 0.47, 0x1d1f24, 12);
     lay.cyl(0.315, 0.315, 0.07, s, x, KERB + 0.78, GOLD, 12);
     lay.cyl(0.2, 0.32, 0.14, s, x, KERB + 1.0, 0x1d1f24, 12);
   }
 
-  private bench(lay: Layout, s: number, x: number, side: number): void {
+  bench(lay: Layout, s: number, x: number, side: number): void {
     if (lay.prop('LDN_Prop_Bench', s, x, KERB, side * Math.PI / 2)) return;
     const r = side > 0 ? Math.PI / 2 : -Math.PI / 2;
     for (let i = 0; i < 4; i++) lay.box(1.9, 0.05, 0.11, s, x + side * (i * 0.13 - 0.2), KERB + 0.48, 0xa9713c, r);
@@ -458,19 +545,19 @@ export class RoadView {
     for (const d of [-0.85, 0.85]) { lay.box(0.07, 0.48, 0.5, s + d, x, KERB + 0.24, BLACK, r + Math.PI / 2); lay.box(0.07, 0.5, 0.07, s + d, x + side * 0.33, KERB + 0.75, BLACK); }
   }
 
-  private planter(lay: Layout, s: number, x: number): void {
+  planter(lay: Layout, s: number, x: number): void {
     if (lay.prop('LDN_Prop_Planter', s, x, KERB)) return;
     lay.box(1.5, 0.5, 0.55, s, x, KERB + 0.25, 0x23252b, Math.PI / 2);
     this.flowers(lay, s, x, KERB + 0.55, 0.7);
   }
 
-  private flowers(lay: Layout, s: number, x: number, y: number, spread: number): void {
+  flowers(lay: Layout, s: number, x: number, y: number, spread: number): void {
     const cols = [0xff5fa8, 0xffd23a, 0xe53935, 0xff8a3a, 0xf4f1ea];
     lay.ball(0.34, s, x, y, 0x3f8f3a, 0.6, 0.3, 0);
     for (let i = 0; i < 5; i++) lay.ball(0.13, s + (lay.rng.next() - 0.5) * spread * 1.6, x + (lay.rng.next() - 0.5) * 0.3, y + 0.1 + lay.rng.next() * 0.14, lay.rng.pick(cols), 0.8, 0, 0);
   }
 
-  private phoneBox(lay: Layout, s: number, x: number): void {
+  phoneBox(lay: Layout, s: number, x: number): void {
     if (lay.prop('LDN_Prop_PhoneBox', s, x, KERB, Math.sign(x) * Math.PI / 2)) return;
     const w = 0.95, h = 2.3, y = KERB;
     lay.box(w + 0.1, 0.12, w + 0.1, s, x, y + 0.06, 0x8f1219);
@@ -487,7 +574,7 @@ export class RoadView {
     }
   }
 
-  private pillarBox(lay: Layout, s: number, x: number): void {
+  pillarBox(lay: Layout, s: number, x: number): void {
     if (lay.prop('LDN_Prop_PillarBox', s, x, KERB, Math.sign(x) * Math.PI / 2)) return;
     lay.cyl(0.25, 0.25, 0.2, s, x, KERB + 0.1, BLACK, 12);
     lay.cyl(0.23, 0.23, 1.15, s, x, KERB + 0.77, RED, 12);
@@ -496,7 +583,7 @@ export class RoadView {
     lay.box(0.22, 0.05, 0.02, s, x, KERB + 1.12, BLACK);
   }
 
-  private busStop(lay: Layout, s: number, x: number, side: number): void {
+  busStop(lay: Layout, s: number, x: number, side: number): void {
     if (lay.prop('LDN_Prop_BusStop', s, x + side * 0.1, KERB, side * Math.PI / 2)) return;
     // shelter
     for (const d of [-1.4, 1.4]) lay.cyl(0.04, 0.04, 2.4, s + d, x + side * 0.6, KERB + 1.2, 0x3a3e46, 6);
@@ -510,7 +597,7 @@ export class RoadView {
     lay.box(0.5, 0.1, 0.07, s + 2.2, x - side * 0.2, KERB + 2.7, 0x1c2f6b);
   }
 
-  private parkedBikes(lay: Layout, s: number, x: number, side: number): void {
+  parkedBikes(lay: Layout, s: number, x: number, side: number): void {
     if (lay.prop('LDN_Prop_BikeRack', s + 0.8, x, KERB, Math.PI / 2)) return;
     for (let i = 0; i < 3; i++) {
       const ss = s + i * 0.8;
@@ -528,7 +615,7 @@ export class RoadView {
     }
   }
 
-  private stall(lay: Layout, s: number, x: number, style: number): void {
+  stall(lay: Layout, s: number, x: number, style: number): void {
     const awn = [RED, 0x2f8f5a, 0x2f6fb5, 0xe8862a][style];
     for (const ds of [-1.3, 1.3]) for (const dx of [-0.8, 0.8]) lay.cyl(0.035, 0.035, 2.2, s + ds, x + dx, KERB + 1.1, 0x3a3e46, 5);
     for (let i = 0; i < 6; i++) lay.box(1.9, 0.06, 2.9 / 6, s - 1.45 + (i + 0.5) * (2.9 / 6), x, KERB + 2.26 + (i % 2) * 0.01, i % 2 ? WHITE : awn);
@@ -549,13 +636,13 @@ export class RoadView {
       const flip = z > 0 ? 1 : -1;
       const q = (x0: number, x1: number, rect: UvRect) => a.quad([x0 * flip, y0, z], [x1 * flip, y0, z], [x1 * flip, y1, z], [x0 * flip, y1, z], 0xffffff, rect);
       // the painted lettering (sheet 12) is a longer panel than the code-drawn one
-      const half = at.art ? 4.1 : 2.9;
+      const half = at.sheets ? 4.1 : 2.9;
       q(-span, -half, plain); q(-half, half, girder); q(half, span, plain);
     }
     c.box(span * 2, 0.5, hz * 2, 0, y0 + 0.1, 0, 0x1b2a33);
     for (let x = -span + 1; x < span; x += 2.2) c.box(0.25, 0.3, hz * 2, x, y0 - 0.1, 0, 0x143a50);
     // brick abutments standing on the pavements
-    const brick = at.rect(at.art ? 'brickYellow' : 'brick');
+    const brick = at.rect(at.sheets ? 'brickYellow' : 'brick');
     for (const sx of [-1, 1]) {
       const x0 = sx * (HALF + 1.5), x1 = sx * (FRONT + 0.6);
       for (const z of [hz, -hz]) a.quad([x0, 0, z], [x1, 0, z], [x1, y0, z], [x0, y0, z], 0xffffff, brick);

@@ -1,8 +1,8 @@
 # Rush Hour
 
-An endless BMX ride through London: weave between buses, cabs and vans, hop the
+An endless BMX ride through London, from Camden through The City and the South Bank to Soho: weave between buses, cabs and vans, hop the
 roadworks, flip off ramps, soak the bus queue, and stay ahead of the rush hour.
-A playable prototype (version 0.14.1) built with Three.js, TypeScript and Vite.
+A playable prototype (version 0.15.0) built with Three.js, TypeScript and Vite.
 
 **Play:** https://phil526.github.io/rush-hour/
 

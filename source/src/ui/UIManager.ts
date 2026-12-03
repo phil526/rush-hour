@@ -6,7 +6,7 @@ import './ui.css';
 import { VERSION } from '../core/config';
 import { POWERUPS, POWERUP_IDS, type PowerUpId } from '../world/PowerUpManager';
 import { powerUpIconUrl } from '../render/extras';
-import { NAME_CHARS, cleanName, type BoardEntry, type RunResult, type SaveSystem, type QualitySetting } from '../core/SaveSystem';
+import { NAME_CHARS, PROGRESSION, cleanName, type BoardEntry, type RunResult, type SaveSystem, type QualitySetting } from '../core/SaveSystem';
 import type { GameState } from '../core/types';
 import { ACTIONS, DEFAULT_BINDINGS, PAD_LABELS, keyLabel, type Action, type InputManager, type PadNav } from '../input/InputManager';
 import { logoSvg } from './logo';
@@ -25,6 +25,8 @@ export interface UICallbacks {
   click(): void;
   /** The logo's entrance has started (it has a sound). */
   logoIn(): void;
+  /** Another district has been chosen to start in, on the home screen. */
+  district(id: string): void;
 }
 
 type Panel = 'none' | 'settings' | 'how' | 'board';
@@ -61,6 +63,8 @@ export class UIManager {
   private padEl: HTMLElement | null = null;
   private padKey = '';
   private noteEl!: HTMLElement;
+  private districtBtn!: HTMLElement;
+  private bannerEl!: HTMLElement;
   /** The leaderboard screen, the last run as the game over screen shows it, and the initials being entered. */
   private boardEl!: HTMLElement;
   private overRun: { r: RunResult; records: { newBestScore: boolean; newBestDistance: boolean }; placed: { rank: number; entry: BoardEntry } | null } | null = null;
@@ -110,6 +114,7 @@ export class UIManager {
           <div class="mult x1">x1</div>
         </div>
         <div class="popups"></div>
+        <div class="district-banner"><b></b><span></span><em></em></div>
         <div class="warn hidden"><b>!</b>ONCOMING<br>RIGHT LANE</div>
         <div class="hints">
           <div class="hint lr" data-h="lr"><span class="arrow">↔</span><span class="t"></span></div>
@@ -170,11 +175,12 @@ export class UIManager {
         <div class="logo">${logoSvg()}</div>
         <div class="menu-foot">
           <div class="tip">Beat the London traffic</div>
+          <button class="btn district hidden" data-a="district"><span>Start in</span><b>Camden</b><i>▸</i></button>
           <button class="btn primary" data-a="play">${ICON.play}<span>PLAY</span></button>
           <button class="btn" data-a="board">${ICON.cup}<span>Leaderboard</span></button>
           <div class="btn-row"><button class="btn" data-a="how">${ICON.book}<span>How to play</span></button><button class="btn" data-a="settings">${ICON.gear}<span>Settings</span></button></div>
           <div class="xbox-tip hidden"><b>Xbox:</b> hold the Menu button <i>☰</i> and choose <b>Use game controls</b> to play with the controller. Hold the View button <i>⧉</i> for full screen.</div>
-          <div class="note">Prototype ${VERSION} · Camden test street<br>Sound effects are still temporary</div>
+          <div class="note">Prototype ${VERSION} · Camden, The City, South Bank, Soho<br>Sound effects are still temporary</div>
         </div>
       </div>`);
     this.root.appendChild(this.menu);
@@ -182,7 +188,9 @@ export class UIManager {
     this.walletEl = this.menu.querySelector('.wallet .n')!;
     this.logoEl = this.menu.querySelector('.logo-svg')!;
     this.noteEl = this.menu.querySelector('.xbox-tip')!;
-    this.wire(this.menu, { play: () => this.cb.play(), board: () => this.openPanel('board'), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
+    this.districtBtn = this.menu.querySelector('.btn.district')!;
+    this.bannerEl = this.hud.querySelector('.district-banner')!;
+    this.wire(this.menu, { district: () => this.nextDistrict(), play: () => this.cb.play(), board: () => this.openPanel('board'), how: () => this.openPanel('how'), settings: () => this.openPanel('settings') });
 
     // ---- pause
     this.pauseEl = this.el(`
@@ -359,6 +367,42 @@ export class UIManager {
     this.bestEl.classList.toggle('hidden', b.score <= 0);
     this.bestEl.title = b.score > 0 ? `Best distance ${fmt(b.distance)} m` : '';
     this.walletEl.textContent = fmt(this.save.data.wallet);
+    this.refreshDistrict();
+  }
+
+  /** The districts that have been reached, in the order of the ride. */
+  private reached(): { id: string; name: string }[] {
+    return PROGRESSION.districts.filter(d => this.save.data.unlocked.districts.includes(d.id));
+  }
+
+  /** The home screen's "Start in" button: there once a second district has been reached. */
+  private refreshDistrict(): void {
+    const list = this.reached(), now = this.save.startDistrict;
+    this.districtBtn.classList.toggle('hidden', list.length < 2);
+    (this.districtBtn.querySelector('b') as HTMLElement).textContent = list.find(d => d.id === now)?.name ?? 'Camden';
+  }
+
+  /** Step the home screen's starting district on to the next one that has been reached. */
+  private nextDistrict(): void {
+    const list = this.reached();
+    if (list.length < 2) return;
+    const i = list.findIndex(d => d.id === this.save.startDistrict);
+    const next = list[(i + 1) % list.length];
+    this.save.data.settings.district = next.id;
+    this.save.save();
+    this.refreshDistrict();
+    this.cb.district(next.id);
+  }
+
+  /** The name of a district across the screen as the rider comes out of the tunnel into it. `fresh` = reached for the first time. */
+  banner(name: string, tagline: string, fresh: boolean): void {
+    const el = this.bannerEl;
+    (el.querySelector('b') as HTMLElement).textContent = name;
+    (el.querySelector('span') as HTMLElement).textContent = tagline;
+    (el.querySelector('em') as HTMLElement).textContent = fresh ? 'New district unlocked' : '';
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
   }
 
   /** Run the logo's entrance: it skids in, HOUR slams down, the wheel spins (storyboard 1 on art sheet 20). */
@@ -705,6 +749,7 @@ export class UIManager {
   startRun(): void {
     this.last = { hearts: -1, coins: -1, score: -1, dist: -1, mult: -1, segs: -1, air: false, warn: false, hint: '', mph: -1, vig: -1, rush: false, fast: false };
     this.popups.innerHTML = '';
+    this.bannerEl.classList.remove('on');
     this.hintsActive = this.save.data.settings.hintsShown < 3;
     this.hintStage = 0;
     this.hintUntil = 0; this.hintDone = {};

@@ -27,6 +27,24 @@ sheet, 2061 x 687 for a 3:1 sheet joined from two screenshots with
 be used as a texture, ask Philip to download the full-size picture from
 ChatGPT and put it in the project folder.
 
+### District sheets (0.15.0)
+
+A district needs three pictures, named in `DISTRICT_SHEETS` in
+`tools/art/make_sheet_art.py`: **fronts** (2:1, six building fronts side by
+side from roof to pavement, the pavement in the bottom 7%), **extras** (the
+lettering that goes over the road in a strip across the top, and four
+square, repeatable tiles in a row beneath it) and **skyline** (3:1, sky and
+skyline). Save each screenshot in `art/sheets/` under its name, run
+`python3 tools/art/make_sheet_art.py`, and build. Whatever is missing is
+drawn in code as a temporary stand-in. Sheets 27 (City fronts) and 28 (South
+Bank fronts) are in; 29 to 35 are requests 24 to 30 in
+`docs/ART_REQUESTS_PHASE2.md`.
+
+The new people and props of 0.15.0 (banker, living statue, lion, drummer,
+courier, pigeons, crane load, pedicab) are code-made placeholders. To
+replace one, follow steps 2 to 4 below as for any other model; the ids are
+in ASSET_MANIFEST.md, "What 0.15.0 added".
+
 ## 2. Model (Blender, by script)
 
 Set up once (no Blender application is needed):

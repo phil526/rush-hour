@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CFG, LANE_X } from '../src/core/config';
 import { EMPTY_INPUT, type InputFrame, type Pose } from '../src/core/types';
 import { botInput } from '../src/world/Bot';
+import { BASCULE, CYCLE_CHUNKS, DISTRICT_CHUNKS, DISTRICT_ORDER, basculeAt, inTunnel, tunnelSpan, type DistrictId } from '../src/world/districts';
 import { World } from '../src/world/World';
 
 const DT = 1 / 60;
@@ -634,7 +635,8 @@ describe('bus stops and their puddles (0.9.0)', () => {
           const queue = w.pedestrians.pedestrians.filter(q => q.stop === st.id);
           people += queue.length;
           expect(queue.length).toBeGreaterThanOrEqual(CFG.busStops.queue[0]);
-          expect(queue.length).toBeLessThanOrEqual(CFG.busStops.queue[1]);
+          // a City queue for coffee has one more banker in it than a bus queue has people
+          expect(queue.length).toBeLessThanOrEqual(CFG.busStops.queue[1] + (st.kind === 'bankers' ? 1 : 0));
           for (const q of queue) {
             expect(q.state).toBe('queue');
             expect(q.x).toBeLessThan(-CFG.road.halfWidth);              // on the left-hand pavement
@@ -743,3 +745,366 @@ describe('bus stops and their puddles (0.9.0)', () => {
   });
 });
 
+
+describe('districts (0.15.0)', () => {
+  const L = CFG.road.chunkLength;
+  const HW = CFG.road.halfWidth;
+  function quietStreet(w: World) { w.obstacles.active.length = 0; w.obstacles.rows.length = 0; w.coins.reset(); w.traffic.enabled = false; w.powerups.pickups.length = 0; w.powerups.enabled = false; w.pedestrians.pedestrians.length = 0; w.pedestrians.crossings.length = 0; w.life.couriers.length = 0; w.life.flocks.length = 0; }
+  /** Ride with the scripted rider until `until` metres, noting every knock. */
+  function ride(w: World, until: number, each: (w: World) => void = () => {}): string[] {
+    const input = frame(), hits: string[] = [];
+    w.events.on('hit', e => hits.push(`${e.kind}@${Math.round(w.player.s)}`));
+    w.events.on('crash', e => hits.push(`${e.kind}@${Math.round(w.player.s)}`));
+    let guard = 0;
+    while (w.player.s < until && w.player.alive && guard++ < 60 * 600) { w.step(DT, botInput(w, input)); each(w); }
+    return hits;
+  }
+
+  it('the road passes from district to district in a fixed order, with a bare straight tunnel between each', () => {
+    for (const start of DISTRICT_ORDER) {
+      const w = new World();
+      w.reset(3, 'run', start);
+      w.road.ensure(5 * CYCLE_CHUNKS * L);
+      const first = DISTRICT_ORDER.indexOf(start);
+      for (const ch of w.path.chunks) {
+        const lap = Math.floor(ch.index / CYCLE_CHUNKS), within = ch.index % CYCLE_CHUNKS;
+        expect(ch.lap).toBe(lap);
+        expect(ch.district).toBe(DISTRICT_ORDER[(first + lap) % DISTRICT_ORDER.length]);
+        expect(ch.tunnel).toBe(within >= DISTRICT_CHUNKS ? within - DISTRICT_CHUNKS : -1);
+        if (ch.tunnel >= 0) { expect(ch.kind).toBe('straight'); expect(ch.feature).toBe('none'); }
+        // nothing spans the road at a tunnel mouth
+        if (within === DISTRICT_CHUNKS - 1 || (within === 0 && lap > 0)) expect(ch.feature).toBe('none');
+      }
+      // a tunnel is where the sums say it is
+      const t = tunnelSpan(0);
+      expect(w.path.chunkAt(t.a + 1).tunnel).toBe(0);
+      expect(w.path.chunkAt(t.b - 1).tunnel).toBe(2);
+      expect(w.path.chunkAt(t.b + 1).tunnel).toBe(-1);
+      expect(inTunnel(t.a + 60)).toBe(true);
+      expect(inTunnel(t.a - 1)).toBe(false);
+    }
+  });
+
+  it('the first kilometre of a ride from Camden is the street it always was', () => {
+    // the title screen's street is generated the old way (one district, no tunnels): the two must agree
+    for (const seed of [1, 7, 42]) {
+      const a = new World(), b = new World();
+      a.reset(seed); b.reset(seed, 'attract');
+      a.road.ensure(DISTRICT_CHUNKS * L); b.road.ensure(DISTRICT_CHUNKS * L);
+      const shape = (w: World) => w.path.chunks.slice(0, DISTRICT_CHUNKS - 1).map(c => `${c.kind}/${c.theme}/${c.variant}/${c.feature}`);
+      expect(shape(a)).toEqual(shape(b));
+    }
+  });
+
+  it('the title screen stays in its district: no tunnel, and no set piece', () => {
+    for (const start of DISTRICT_ORDER) {
+      const w = new World();
+      w.reset(9, 'attract', start);
+      w.road.ensure(3 * CYCLE_CHUNKS * L);
+      for (const ch of w.path.chunks) {
+        expect(ch.district).toBe(start);
+        expect(ch.tunnel).toBe(-1);
+        expect(ch.theme === 'crossing' || ch.theme === 'chinatown').toBe(false);
+        expect(ch.feature === 'bascule' || ch.feature === 'lion').toBe(false);
+      }
+      run(w, 2);
+      expect(w.pedestrians.pedestrians.length).toBe(0);
+      expect(w.life.couriers.length + w.life.flocks.length).toBe(0);
+    }
+  });
+
+  it('each set piece is always at the same place: the lifting bridge on the South Bank, Chinatown and its lion in Soho', () => {
+    for (const seed of [2, 8]) {
+      const w = new World();
+      w.reset(seed);
+      w.road.ensure(4 * CYCLE_CHUNKS * L);
+      const at = (lap: number, within: number) => w.path.chunks[lap * CYCLE_CHUNKS + within];
+      // South Bank is the third district of a ride from Camden
+      for (const k of [11, 12, 13]) { expect(at(2, k).theme).toBe('crossing'); expect(at(2, k).kind).toBe('straight'); }
+      expect(at(2, 12).feature).toBe('bascule');
+      expect(at(2, 11).feature).toBe('none');
+      expect(at(2, 10).kind).toBe('straight');                // the rider sees it coming
+      expect(basculeAt(2)).toBe((2 * CYCLE_CHUNKS + BASCULE.segment) * L + BASCULE.start);
+      expect(basculeAt(1)).toBe(-1);
+      // Soho is the fourth
+      for (const k of [7, 8, 9, 10, 11]) { expect(at(3, k).theme).toBe('chinatown'); expect(at(3, k).kind).toBe('straight'); }
+      expect([7, 8, 9, 10, 11].map(k => at(3, k).feature)).toEqual(['bridge', 'none', 'lion', 'none', 'bridge']);
+      // and no other street of Soho has anything across it but a zebra crossing
+      for (let k = 0; k < DISTRICT_CHUNKS; k++) if (k < 7 || k > 11) expect(at(3, k).feature).not.toBe('bridge');
+      // Camden and the City have neither
+      for (const lap of [0, 1]) for (let k = 0; k < DISTRICT_CHUNKS; k++) {
+        expect(at(lap, k).theme === 'crossing' || at(lap, k).theme === 'chinatown').toBe(false);
+      }
+    }
+  });
+
+  it('nothing is put on the road in a tunnel, and only the two leaves on the lifting bridge', () => {
+    for (const seed of [1, 4, 6]) {
+      const w = new World();
+      w.reset(seed);
+      w.road.ensure(9000);
+      w.traffic.ensureZones(8600);
+      w.obstacles.generate(8500);
+      let leaves = 0;
+      for (const ob of w.obstacles.active) {
+        if (ob.def.id === 'leaf' || ob.def.id === 'leafDown') {
+          leaves++;
+          const bs = basculeAt(w.path.chunkAt(ob.s).lap);
+          expect(bs).toBeGreaterThan(0);
+          expect(ob.sStart).toBeCloseTo(ob.def.id === 'leaf' ? bs : bs + BASCULE.leaf + BASCULE.gap, 3);
+          continue;
+        }
+        if (ob.def.response === 'none') continue;             // a puddle or the like: nothing to hit
+        expect(w.path.chunkAt(ob.sStart).tunnel, `${ob.def.id} at ${Math.round(ob.s)}`).toBe(-1);
+        expect(w.path.chunkAt(ob.sEnd).tunnel, `${ob.def.id} at ${Math.round(ob.s)}`).toBe(-1);
+        const lap = w.path.chunkAt(ob.s).lap, bs = basculeAt(lap);
+        if (bs >= 0) expect(ob.sEnd < bs - 20 || ob.sStart > bs + BASCULE.leaf * 2 + BASCULE.gap + 10, `${ob.def.id} at ${Math.round(ob.s)}`).toBe(true);
+      }
+      expect(leaves).toBe(6 * 2);                              // two South Banks in 8.5 km, three lanes, two leaves
+      // moving traffic is kept out of both as well
+      for (const z of w.traffic.zones) {
+        for (let lap = 0; lap < 9; lap++) {
+          const t = tunnelSpan(lap);
+          expect(z.b < t.a || z.a > t.b, `zone ${Math.round(z.a)}-${Math.round(z.b)}`).toBe(true);
+          const bs = basculeAt(lap);
+          if (bs >= 0) expect(z.b < bs || z.a > bs + BASCULE.leaf * 2 + BASCULE.gap).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('no vehicle is ever met inside a tunnel', () => {
+    const w = new World();
+    w.reset(21);
+    let inside = 0;
+    const hits = ride(w, 2300, world => {
+      for (const v of world.traffic.vehicles) if (!v.bumped && inTunnel(v.s) && Math.abs(v.s - world.player.s) < 120) inside++;
+    });
+    expect(hits).toEqual([]);
+    expect(inside).toBe(0);
+  });
+
+  it('coming out of each tunnel says so once, in order, with a bonus', () => {
+    const w = new World();
+    w.reset(31);
+    const seen: { id: string; lap: number; points: number; at: number }[] = [];
+    w.events.on('district', e => seen.push({ ...e, at: w.player.s }));
+    expect(w.district).toBe('camden');
+    const hits = ride(w, 4 * CYCLE_CHUNKS * L + 40);
+    expect(hits).toEqual([]);
+    expect(seen.map(e => e.id)).toEqual(['city', 'southbank', 'soho', 'camden']);
+    expect(seen.map(e => e.lap)).toEqual([1, 2, 3, 4]);
+    for (const [i, e] of seen.entries()) {
+      expect(e.points).toBeGreaterThanOrEqual(CFG.districts.bonus);
+      // said in the last of the tunnel, as the light at its end clears
+      expect(e.at).toBeGreaterThan(tunnelSpan(i).b - 26);
+      expect(e.at).toBeLessThan(tunnelSpan(i).b);
+    }
+    expect(w.lap).toBe(4);
+    expect(w.district).toBe('camden');
+  });
+
+  it('a ride can start in any district, and goes on round from there', () => {
+    const w = new World();
+    w.reset(5, 'run', 'soho');
+    expect(w.district).toBe('soho');
+    expect(w.path.chunks[0].district).toBe('soho');
+    expect(w.path.chunks[0].theme).toBe('neon');
+    const seen: string[] = [];
+    w.events.on('district', e => seen.push(e.id));
+    const hits = ride(w, CYCLE_CHUNKS * L + 30);
+    expect(hits).toEqual([]);
+    expect(seen).toEqual(['camden']);
+    expect(w.path.chunkAt(w.player.s).district).toBe('camden');
+  });
+
+  it('riding straight off the lifting bridge clears the gap: a bonus, and no heart lost', () => {
+    for (const seed of [3, 12, 40]) {
+      const w = new World();
+      w.reset(seed, 'run', 'southbank');
+      const bs = basculeAt(0, 'southbank');
+      expect(bs).toBeGreaterThan(0);
+      let jumps = 0, points = 0, lowest = 9;
+      w.events.on('bridgeJump', e => { jumps++; points = e.points; });
+      const before = () => w.score.score;
+      let scoreBefore = 0;
+      const hits = ride(w, bs + 80, world => {
+        const p = world.player;
+        if (p.s < bs) scoreBefore = before();
+        if (p.s > bs + BASCULE.leaf && p.s < bs + BASCULE.leaf + BASCULE.gap) lowest = Math.min(lowest, p.y);
+      });
+      expect(hits, `seed ${seed}`).toEqual([]);
+      expect(jumps).toBe(1);
+      expect(points).toBeGreaterThanOrEqual(CFG.districts.bridgeJump);
+      expect(lowest).toBeGreaterThan(0.6);                    // well clear of the water all the way over
+      expect(w.player.hearts).toBe(CFG.player.hearts);
+      expect(w.score.score).toBeGreaterThan(scoreBefore + CFG.districts.bridgeJump - 1);
+    }
+  });
+
+  it('coming down in the gap is a soaking and a heart, and the river throws the rider out onto the far leaf', () => {
+    const w = new World();
+    w.reset(3, 'run', 'southbank'); quietStreet(w);
+    const bs = basculeAt(0, 'southbank'), p = w.player;
+    const kinds: string[] = [];
+    let splashes = 0;
+    w.events.on('hit', e => kinds.push(e.kind));
+    w.events.on('splash', () => splashes++);
+    w.road.ensure(bs + 400);
+    p.s = bs + BASCULE.leaf + 1.5; p.y = 0; p.vy = 0; p.grounded = true;
+    w.step(DT, EMPTY_INPUT);
+    expect(kinds).toEqual(['river']);
+    expect(splashes).toBe(1);
+    expect(p.hearts).toBe(CFG.player.hearts - 1);
+    expect(p.grounded).toBe(false);
+    expect(p.vy).toBeGreaterThan(5);
+    // and they come down beyond the gap, alive, having lost only the one heart
+    let guard = 0;
+    while (!p.grounded && guard++ < 600) w.step(DT, EMPTY_INPUT);
+    expect(p.s).toBeGreaterThan(bs + BASCULE.leaf + BASCULE.gap);
+    run(w, 2);
+    expect(p.alive).toBe(true);
+    expect(p.hearts).toBe(CFG.player.hearts - 1);
+  });
+
+  it('the lion dance crosses in front of the rider and gets out of the way: nobody is touched', () => {
+    for (const seed of [2, 9, 17]) {
+      const w = new World();
+      w.reset(seed, 'run', 'soho');
+      const at = 9 * L + L / 2;
+      let lion = false, drummers = 0, onRoad = false, closest = 9, lionAtPass = 0;
+      const hits = ride(w, at + 60, world => {
+        const p = world.player;
+        for (const q of world.pedestrians.pedestrians) {
+          if (q.crossing !== at) continue;
+          if (q.type === 'lion') {
+            lion = true;
+            if (Math.abs(q.x) < HW - 0.5 && q.s - p.s > 0) onRoad = true;
+            if (Math.abs(q.s - p.s) < 1.2) { closest = Math.min(closest, Math.abs(q.x - p.x)); lionAtPass = Math.abs(q.x); }
+          } else if (q.type === 'drummer') {
+            if (q.s - p.s > 30) drummers = Math.max(drummers, world.pedestrians.pedestrians.filter(d => d.type === 'drummer' && d.crossing === at).length);
+            expect(Math.abs(q.x)).toBeGreaterThan(HW);        // the drummers keep to the pavements
+          }
+        }
+      });
+      expect(hits, `seed ${seed}`).toEqual([]);
+      expect(lion).toBe(true);
+      expect(drummers).toBe(2);
+      expect(onRoad).toBe(true);
+      expect(closest).toBeGreaterThan(0.9);
+      expect(lionAtPass).toBeGreaterThan(HW - 0.4);           // it only ever leaps to a pavement
+      expect(w.player.hearts).toBe(CFG.player.hearts);
+    }
+  });
+
+  it('the City has its own people: a queue of bankers for coffee, office workers sprinting across, a courier in the gutter', () => {
+    let bankers = 0, sprinters = 0, couriers = 0;
+    for (const seed of [1, 5, 9]) {
+      const w = new World();
+      w.reset(seed, 'run', 'city');
+      const stops = new Set<number>(), dashers = new Set<number>(), riders = new Set<number>();
+      const hits = ride(w, DISTRICT_CHUNKS * L - 20, world => {
+        for (const st of world.pedestrians.stops) {
+          // (the stops seen beyond the tunnel are the South Bank's, and those are bus stops)
+          const city = world.path.chunkAt(st.s).district === 'city';
+          expect(st.kind).toBe(city ? 'bankers' : 'bus');
+          if (city) stops.add(st.id);
+        }
+        for (const q of world.pedestrians.pedestrians) {
+          if (q.stop !== undefined) { if (world.path.chunkAt(q.s).district === 'city') expect(q.type).toBe('banker'); }
+          else if (q.type === 'banker') dashers.add(q.id);
+        }
+        for (const c of world.life.couriers) {
+          riders.add(c.id);
+          expect(c.x).toBeLessThan(LANE_X[0] - 1.2);          // outside every lane: nobody can run into them
+          expect(c.x).toBeGreaterThan(-HW);
+        }
+      });
+      expect(hits, `seed ${seed}`).toEqual([]);
+      bankers += stops.size; sprinters += dashers.size; couriers += riders.size;
+    }
+    expect(bankers).toBeGreaterThan(0);
+    expect(sprinters).toBeGreaterThan(0);
+    expect(couriers).toBeGreaterThan(0);
+  });
+
+  it('a courier races the rider who draws level, and is worth points once left behind', () => {
+    const w = new World();
+    w.reset(6, 'run', 'city'); quietStreet(w);
+    w.road.ensure(1200);
+    const c = w.life.addCourier(w.player.s + 30);
+    let raced = false, beaten = 0;
+    w.events.on('courier', e => { beaten++; expect(e.points).toBe(CFG.districts.courier); });
+    const score = w.score.score;
+    run(w, 12, () => { w.obstacles.active.length = 0; w.obstacles.rows.length = 0; if (c.state === 'race') raced = true; return frame({ pedal: true }); });
+    expect(raced).toBe(true);
+    expect(beaten).toBe(1);
+    expect(c.state).toBe('beaten');
+    expect(w.score.score).toBeGreaterThan(score + CFG.districts.courier - 1);
+    expect(w.player.hearts).toBe(CFG.player.hearts);
+  });
+
+  it('a courier keeps ahead of a rider who does not pedal hard, and nobody gets points for that', () => {
+    const w = new World();
+    w.reset(6, 'run', 'city'); quietStreet(w);
+    w.road.ensure(1200);
+    const c = w.life.addCourier(w.player.s + 30);
+    let raced = false, beaten = 0, behind = false;
+    w.events.on('courier', () => beaten++);
+    run(w, 9, () => { w.obstacles.active.length = 0; w.obstacles.rows.length = 0; if (c.state === 'race') { raced = true; if (c.s < w.player.s - 1) behind = true; } return EMPTY_INPUT; });
+    expect(raced).toBe(true);
+    expect(behind).toBe(false);
+    expect(beaten).toBe(0);
+    expect(c.x).toBeLessThan(LANE_X[0] - 1.2);
+  });
+
+  it('pigeons on the road go up in the rider\'s face and hurt nobody', () => {
+    const w = new World();
+    w.reset(6, 'run', 'southbank'); quietStreet(w);
+    const f = w.life.addFlock(w.player.s + 60, 1);
+    let ups = 0, gapWhenUp = -1;
+    w.events.on('flock', e => { if (e.s === f.s) { ups++; gapWhenUp = f.s - w.player.s; } });
+    expect(f.up).toBe(-1);
+    run(w, 8);
+    expect(ups).toBe(1);
+    expect(gapWhenUp).toBeGreaterThan(4);                     // before the rider is on top of them
+    expect(f.up).toBeGreaterThan(0);
+    expect(w.player.hearts).toBe(CFG.player.hearts);
+    expect(w.player.s).toBeGreaterThan(f.s);
+  });
+
+  it('a living statue on the South Bank steps out and leaps clear like anybody else', () => {
+    let statues = 0;
+    for (const seed of [2, 7, 13]) {
+      const w = new World();
+      w.reset(seed, 'run', 'southbank');
+      const ids = new Set<number>();
+      let closest = 9;
+      const hits = ride(w, 10 * L, world => {
+        const p = world.player;
+        for (const q of world.pedestrians.pedestrians) {
+          if (q.type !== 'statue') continue;
+          ids.add(q.id);
+          if (Math.abs(q.s - p.s) < 0.9) closest = Math.min(closest, Math.abs(q.x - p.x));
+        }
+      });
+      expect(hits, `seed ${seed}`).toEqual([]);
+      expect(closest).toBeGreaterThan(0.9);
+      statues += ids.size;
+    }
+    expect(statues).toBeGreaterThan(0);
+  });
+
+  it('a scripted rider gets through 3 km from each of the new districts without a knock', () => {
+    for (const start of ['city', 'southbank', 'soho'] as DistrictId[]) {
+      for (const seed of [14, 27]) {
+        const w = new World();
+        w.reset(seed, 'run', start);
+        const hits = ride(w, 3000);
+        expect(hits, `${start} seed ${seed}`).toEqual([]);
+        expect(w.player.s).toBeGreaterThanOrEqual(3000);
+        expect(w.lap).toBe(3);                                // 3 km is just out of the third tunnel
+      }
+    }
+  });
+});

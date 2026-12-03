@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { UvRect } from './geo';
 import { SHOP_EDGES, SURFACE, type SheetArt } from './sheetArt';
+import { rgbCss, skyColour, skyPlace, type RoadStyle, type SkyStop } from './districtLooks';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -60,8 +61,19 @@ export interface FacadeAtlas {
   names: string[];
   /** True once the painted sheets are on it: the street is then laid out to suit them (RoadView). */
   art: boolean;
+  /** True once Camden's painted sheets have been given: Camden's streets are laid out to suit them even while another district is on the atlas. */
+  sheets: boolean;
+  /** How long the lettering in the `girder` cell is for its height (whatever spans the road is cut to suit it). */
+  banner: number;
   /** Lay the painted shopfronts, arches, bridge lettering and brick over the code-drawn cells. */
   paint(art: SheetArt): void;
+  /** The atlas's own canvas, for the other districts' pictures (districtArt.ts), and where a cell is on it: x, y, width, height. */
+  ctx: CanvasRenderingContext2D;
+  cell(name: string): [number, number, number, number];
+  /** Draw Camden's code-drawn cells again (coming back round to Camden, before `paint`). */
+  reset(): void;
+  /** Tell the graphics card the picture has changed. */
+  touch(): void;
 }
 
 /** One of the five surface tiles of sheet 09, repeated over a rectangle; each repeat is `tw` x `th` pixels. */
@@ -289,10 +301,11 @@ function drawMural(ctx: Ctx, x: number, y: number, rng: Rng): void {
 
 export function makeFacadeAtlas(): FacadeAtlas {
   const [c, ctx] = canvas(ATLAS, ATLAS);
-  const rng = new Rng(2026);
-  ctx.fillStyle = '#777'; ctx.fillRect(0, 0, ATLAS, ATLAS);
   const cells = new Map<string, [number, number, number, number]>();
   const cell = (name: string, col: number, row: number) => { cells.set(name, [col * CELL_W, row * CELL_H, CELL_W, CELL_H]); return [col * CELL_W, row * CELL_H] as const; };
+  const drawBase = (): void => {
+  const rng = new Rng(2026);
+  ctx.fillStyle = '#777'; ctx.fillRect(0, 0, ATLAS, ATLAS);
 
   const shops: ShopSpec[] = [
     { wall: '#a8563c', brick: true, frame: '#1f3a5c', fascia: '#12203f', ink: '#ffd23a', name: 'LOCK RECORDS' },
@@ -337,12 +350,23 @@ export function makeFacadeAtlas(): FacadeAtlas {
   cells.set('white', [8, 1938, 94, 94]);
   drawUnionFlag(ctx, 130, 1930, 176, 110);
   cells.set('flag', [130, 1930, 176, 110]);
+  // the two arch cells together: the other districts put one wide front there (Camden's painted arches use it too)
+  const a0 = cells.get('arch0')!;
+  cells.set('arches', [a0[0], a0[1], a0[2] * 2, a0[3]]);
+  };
+  drawBase();
 
   const texture = finish(c, { aniso: 8 });
   return {
     texture,
-    names: [...cells.keys()],
+    names: [...cells.keys()].filter(n => n !== 'arches'),
     art: false,
+    sheets: false,
+    banner: 3.2,
+    ctx,
+    cell(name: string) { return cells.get(name) ?? cells.get('white')!; },
+    reset(): void { drawBase(); this.art = false; this.banner = 3.2; this.names = this.names.filter(n => n !== 'arches'); texture.needsUpdate = true; },
+    touch(): void { texture.needsUpdate = true; },
     rect(name: string): UvRect {
       const r = cells.get(name) ?? cells.get('white')!;
       const pad = 2;
@@ -380,8 +404,7 @@ export function makeFacadeAtlas(): FacadeAtlas {
       // the railway arches take the two arch cells together (three arches, twice as wide as they are high)
       const a0 = cells.get('arch0')!;
       ctx.drawImage(art.arches, a0[0], a0[1], a0[2] * 2, a0[3]);
-      cells.set('arches', [a0[0], a0[1], a0[2] * 2, a0[3]]);
-      this.names.push('arches');
+      if (!this.names.includes('arches')) this.names.push('arches');
       // the bridge girder and its lettering
       const g = cells.get('girder')!;
       ctx.drawImage(art.girder, g[0], g[1], g[2], g[3]);
@@ -390,6 +413,8 @@ export function makeFacadeAtlas(): FacadeAtlas {
       tile(ctx, art, SURFACE.brickRed, b[0] - 8, b[1] - 8, b[2] + 16, b[3] + 16, 128, 100);
       tile(ctx, art, SURFACE.brickYellow, by[0] - 8, by[1] - 8, by[2] + 16, by[3] + 16, 125, 108);
       this.art = true;
+      this.sheets = true;
+      this.banner = 4.56;
       texture.needsUpdate = true;
     },
   };
@@ -399,8 +424,11 @@ export function makeFacadeAtlas(): FacadeAtlas {
 
 export interface RoadTextures {
   map: THREE.CanvasTexture; roughness: THREE.CanvasTexture;
-  /** Redraw the street on the painted tarmac and paving of sheet 09 (the lines and puddles stay as they are). */
-  paint(art: SheetArt): void;
+  /**
+   * Redraw the street on the painted tarmac and paving of sheet 09 (the lines and puddles stay as they are).
+   * `style` is another district's road (0.15.0): its tint, its paving, its kerbside lines, the shop lights on it.
+   */
+  paint(art: SheetArt | null, style?: RoadStyle): void;
 }
 
 /** One 40 m length of street: pavements, kerbs, double red lines, lane dashes, puddles. */
@@ -413,14 +441,14 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
   const grey = (v: number) => { const n = Math.round(v * 255); return `rgb(${n},${n},${n})`; };
   const R = (fn: (g: Ctx) => void) => { rctx.save(); rctx.scale(0.5, 0.5); fn(rctx); rctx.restore(); };
 
-  const draw = (art: SheetArt | null): void => {
+  const draw = (art: SheetArt | null, style: RoadStyle | null = null): void => {
   const rng = new Rng(77);
   // asphalt: the painted tarmac of sheet 09, or flat grey with a speckle
   ctx.fillStyle = '#33363d'; ctx.fillRect(0, 0, W, H);
   R(g => { g.fillStyle = grey(0.4); g.fillRect(0, 0, W, H); });
   if (art) {
     tile(ctx, art, SURFACE.tarmac, 0, 0, W, H, 2.2 * px, (H / Math.round(length / 2.2)));
-    ctx.fillStyle = 'rgba(20,22,30,0.18)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = style ? style.tarmac || 'rgba(0,0,0,0)' : 'rgba(20,22,30,0.18)'; ctx.fillRect(0, 0, W, H);
   } else for (let i = 0; i < 26000; i++) {
     const v = rng.next();
     ctx.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.1)';
@@ -439,8 +467,26 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
     R(g => { g.fillStyle = 'rgba(40,40,40,0.5)'; g.fillRect(x, y, w, h); });
   }
 
+  if (style && !art && style.tarmac) { ctx.fillStyle = style.tarmac; ctx.fillRect(0, 0, W, H); }
+  // the lights of the shops lying on a wet road at night: long soft streaks of colour, and the road shines there
+  if (style && style.neon.length) {
+    const r3 = new Rng(909);
+    for (let i = 0; i < 26; i++) {
+      const left = r3.chance(0.5), x = left ? kerbL + r3.next() * (kerbR - kerbL) * 0.45 : kerbR - r3.next() * (kerbR - kerbL) * 0.45;
+      const y = r3.next() * H, w = 26 + r3.next() * 70, h = 240 + r3.next() * 520, col = style.neon[r3.int(0, style.neon.length - 1)];
+      for (const wrap of [-H, 0, H]) {
+        const g = ctx.createRadialGradient(x, y + wrap, 2, x, y + wrap, h / 2);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save(); ctx.globalAlpha = 0.5; ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(x, y + wrap); ctx.scale(w / h, 1); ctx.translate(-x, -(y + wrap));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y + wrap, h / 2, 0, 7); ctx.fill();
+        ctx.restore();
+        R(g2 => { g2.fillStyle = 'rgba(30,30,30,0.55)'; g2.fillRect(x - w / 2, y + wrap - h / 2, w, h); });
+      }
+    }
+  }
   // puddles: sky-blue sheen in the colour map, mirror-smooth in the roughness map
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (style ? style.puddles : 9); i++) {
     const cx = kerbL + 40 + rng.next() * (kerbR - kerbL - 80), cy = rng.next() * H;
     const rx = 40 + rng.next() * 90, ry = 60 + rng.next() * 170;
     const blobs = 5;
@@ -452,6 +498,7 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
         const ox = (r2.next() - 0.5) * rx, oy = (r2.next() - 0.5) * ry;
         const g = target.createRadialGradient(cx + ox, cy + oy, 2, cx + ox, cy + oy, Math.max(rx, ry) * 0.7);
         if (isRough) { g.addColorStop(0, 'rgba(8,8,8,1)'); g.addColorStop(0.7, 'rgba(8,8,8,0.9)'); g.addColorStop(1, 'rgba(8,8,8,0)'); }
+        else if (style && style.neon.length) { const col = style.neon[(i + b) % style.neon.length]; g.addColorStop(0, col); g.addColorStop(0.5, 'rgba(60,40,120,0.35)'); g.addColorStop(1, 'rgba(20,20,60,0)'); target.globalAlpha = 0.5; }
         else { g.addColorStop(0, 'rgba(96,150,214,0.5)'); g.addColorStop(0.6, 'rgba(70,110,170,0.32)'); g.addColorStop(1, 'rgba(60,90,140,0)'); }
         target.fillStyle = g;
         target.beginPath(); target.ellipse(cx + ox, cy + oy, rx * 0.75, ry * 0.75, 0, 0, 7); target.fill();
@@ -470,11 +517,12 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
       R(g => { g.fillStyle = grey(0.5); g.fillRect(lx - lw / 2, y, lw, dash); });
     }
   }
-  // double red lines (red route) beside each kerb
-  for (const side of [-1, 1]) {
+  // double red lines (red route) beside each kerb; double yellow in the City and Soho, none on the South Bank
+  const lines = style ? style.lines : 'red';
+  if (lines) for (const side of [-1, 1]) {
     for (const off of [0.24, 0.5]) {
       const x = side < 0 ? kerbL + off * px : kerbR - off * px - 0.13 * px;
-      ctx.fillStyle = '#c9252d'; ctx.fillRect(x, 0, 0.13 * px, H);
+      ctx.fillStyle = lines === 'red' ? '#c9252d' : '#e2b62a'; ctx.fillRect(x, 0, 0.13 * px, H);
       ctx.fillStyle = 'rgba(0,0,0,0.14)';
       for (let k = 0; k < 90; k++) ctx.fillRect(x, rng.next() * H, 0.13 * px, 4 + rng.next() * 16);
     }
@@ -494,8 +542,8 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
     R(g => { g.fillStyle = grey(0.62); g.fillRect(x0, 0, x1 - x0, H); });
     if (art) {
       // the painted paving slabs of sheet 09, with a few damp patches that shine
-      tile(ctx, art, SURFACE.paving, x0, 0, x1 - x0, H, 2.4 * px, H / Math.round(length / 2.4));
-      ctx.fillStyle = 'rgba(60,62,70,0.16)'; ctx.fillRect(x0, 0, x1 - x0, H);
+      tile(ctx, art, style ? style.paving : SURFACE.paving, x0, 0, x1 - x0, H, 2.4 * px, H / Math.round(length / 2.4));
+      ctx.fillStyle = style ? style.pavingTint : 'rgba(60,62,70,0.16)'; ctx.fillRect(x0, 0, x1 - x0, H);
       for (let i = 0; i < 16; i++) {
         const cx = x0 + rng.next() * (x1 - x0), cy = rng.next() * H, rx = 30 + rng.next() * 60, ry = 50 + rng.next() * 120;
         for (const [target, rough] of [[ctx, false], [rctx, true]] as [Ctx, boolean][]) {
@@ -525,10 +573,12 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
       }
     }
   }
+  if (style && !art) for (const [x0, x1] of [[0, kerbL], [kerbR, W]]) { ctx.fillStyle = style.pavingTint; ctx.fillRect(x0, 0, x1 - x0, H); }
   // granite kerb stones
   const kerbW = 0.3 * px;
   for (const x of [kerbL - kerbW, kerbR]) {
     ctx.fillStyle = '#c9c6bf'; ctx.fillRect(x, 0, kerbW, H);
+    if (style) { ctx.fillStyle = style.pavingTint; ctx.fillRect(x, 0, kerbW, H); }
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     for (let y = 0; y < H; y += 0.9 * py) ctx.fillRect(x, y, kerbW, 2);
     R(g => { g.fillStyle = grey(0.45); g.fillRect(x, 0, kerbW, H); });
@@ -537,15 +587,41 @@ export function makeRoadTextures(totalWidth: number, pavement: number, laneWidth
   };
   draw(null);
   const map = finish(c, { repeat: true, aniso: 8 }), roughness = finish(rc, { srgb: false, repeat: true, aniso: 4 });
-  return { map, roughness, paint(art: SheetArt): void { draw(art); map.needsUpdate = true; roughness.needsUpdate = true; } };
+  return { map, roughness, paint(art: SheetArt | null, style?: RoadStyle): void { draw(art, style ?? null); map.needsUpdate = true; roughness.needsUpdate = true; } };
+}
+
+/** The road inside a tunnel: plain dark tarmac, white lines, a narrow footway each side. It is not repainted between districts. */
+export function makeTunnelRoadTexture(totalWidth: number, pavement: number, laneWidth: number, length: number): THREE.CanvasTexture {
+  const W = 512, H = 1024;
+  const [c, ctx] = canvas(W, H);
+  const px = W / totalWidth, py = H / length, rng = new Rng(31);
+  const kerbL = pavement * px, kerbR = W - pavement * px;
+  ctx.fillStyle = '#3d4049'; ctx.fillRect(0, 0, W, H);
+  // pools of lamplight down each side, a strip of dark where the wheels run
+  const pool = ctx.createLinearGradient(0, 0, W, 0);
+  pool.addColorStop(0, 'rgba(255,214,150,0.22)'); pool.addColorStop(0.3, 'rgba(255,214,150,0.05)'); pool.addColorStop(0.5, 'rgba(0,0,0,0.12)'); pool.addColorStop(0.7, 'rgba(255,214,150,0.05)'); pool.addColorStop(1, 'rgba(255,214,150,0.22)');
+  ctx.fillStyle = pool; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9000; i++) { ctx.fillStyle = rng.chance(0.5) ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)'; ctx.fillRect(rng.next() * W, rng.next() * H, 1 + rng.next() * 2, 1 + rng.next() * 2); }
+  for (const lx of [W / 2 - (laneWidth / 2) * px, W / 2 + (laneWidth / 2) * px]) for (let y = 8 * py * 0.3; y < H; y += 8 * py) { ctx.fillStyle = '#e8e6df'; ctx.fillRect(lx - 0.08 * px, y, 0.16 * px, 3 * py); }
+  for (const x of [kerbL + 0.3 * px, kerbR - 0.46 * px]) { ctx.fillStyle = '#e8e6df'; ctx.fillRect(x, 0, 0.16 * px, H); }
+  for (const [x0, x1] of [[0, kerbL], [kerbR, W]]) { ctx.fillStyle = '#5b5d63'; ctx.fillRect(x0, 0, x1 - x0, H); }
+  for (const x of [kerbL - 0.3 * px, kerbR]) { ctx.fillStyle = '#9a9890'; ctx.fillRect(x, 0, 0.3 * px, H); }
+  return finish(c, { repeat: true, aniso: 4 });
 }
 
 // ---------------------------------------------------------------------- sky
 
 /** Sky dome texture (equirectangular): gradient, soft clouds and a low hazy skyline. */
 export function makeSkyTexture(): THREE.CanvasTexture {
-  const W = 2048, H = 1024;
-  const [c, ctx] = canvas(W, H);
+  const [c] = canvas(2048, 1024);
+  const t = finish(c, { aniso: 2 });
+  drawCodeSky(t);
+  return t;
+}
+
+/** Camden's code-drawn sky (the one the game starts with, and the one `?noart` keeps). */
+export function drawCodeSky(sky: THREE.CanvasTexture): void {
+  const c = sky.image as HTMLCanvasElement, ctx = c.getContext('2d')!, W = c.width, H = c.height;
   const rng = new Rng(404);
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#1f6fd0'); g.addColorStop(0.3, '#3f93e4'); g.addColorStop(0.44, '#9fd0f2'); g.addColorStop(0.5, '#dcecf3'); g.addColorStop(0.52, '#b9c7c9'); g.addColorStop(1, '#8f9a9c');
@@ -578,8 +654,36 @@ export function makeSkyTexture(): THREE.CanvasTexture {
       x += w;
     }
   }
-  const t = finish(c, { aniso: 2 });
-  return t;
+  sky.needsUpdate = true;
+}
+
+/**
+ * Another district's sky (0.15.0): its colours from the top down to the horizon, its clouds, and stars at night.
+ * Below the horizon the dome is the colour of the haze.
+ */
+export function paintSkyStops(sky: THREE.CanvasTexture, fog: string, stops: SkyStop[], clouds: [string, string] | null, stars: boolean): void {
+  const c = sky.image as HTMLCanvasElement, ctx = c.getContext('2d')!, W = c.width, H = c.height;
+  for (let y = 0; y < H / 2; y++) {
+    ctx.fillStyle = rgbCss(skyColour(stops, skyPlace((0.5 - y / H) * Math.PI))); ctx.fillRect(0, y, W, 1);
+  }
+  ctx.fillStyle = fog; ctx.fillRect(0, H / 2, W, H / 2);
+  const rng = new Rng(515);
+  if (stars) for (let i = 0; i < 700; i++) {
+    const x = rng.next() * W, y = rng.next() * H * 0.44, r = 0.6 + rng.next() * 1.3;
+    ctx.fillStyle = `rgba(${220 + rng.int(0, 35)},${225 + rng.int(0, 30)},255,${0.25 + rng.next() * 0.7})`;
+    ctx.fillRect(x, y, r, r);
+  }
+  if (clouds) for (let i = 0; i < 30; i++) {
+    const cx = rng.next() * W, cy = H * (0.22 + rng.next() * 0.22), s = 26 + rng.next() * 56;
+    for (let k = 0; k < 8; k++) {
+      const ox = (rng.next() - 0.5) * s * 4.4, oy = (rng.next() - 0.5) * s * 0.55, r = s * (0.5 + rng.next() * 0.7);
+      const cg = ctx.createRadialGradient(cx + ox, cy + oy + r * 0.25, 0, cx + ox, cy + oy, r);
+      cg.addColorStop(0, clouds[0]); cg.addColorStop(0.6, clouds[1]); cg.addColorStop(1, clouds[1].replace(/[\d.]+\)$/, '0)'));
+      ctx.fillStyle = cg;
+      for (const wrap of [-W, 0, W]) { ctx.beginPath(); ctx.arc(cx + ox + wrap, cy + oy, r, 0, 7); ctx.fill(); }
+    }
+  }
+  sky.needsUpdate = true;
 }
 
 /** The sky of sheet 17 from the top of the picture down to its horizon, as [how far down the picture, colour]. */

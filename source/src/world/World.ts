@@ -17,6 +17,8 @@ import { RoadGenerator } from './RoadGenerator';
 import { RoadPath } from './RoadPath';
 import { ScoreSystem } from './ScoreSystem';
 import { TrafficManager } from './TrafficManager';
+import { StreetLife } from './StreetLife';
+import { BASCULE, DISTRICT_ORDER, basculeAt, inTunnel, setPiece, tunnelSpan, CYCLE_CHUNKS, type DistrictId } from './districts';
 
 export type WorldMode = 'attract' | 'run' | 'over';
 
@@ -37,12 +39,17 @@ export class World {
   readonly bike = new BicycleController();
   readonly score: ScoreSystem;
   readonly powerups: PowerUpManager;
+  /** Couriers and pigeons (0.15.0). */
+  readonly life: StreetLife;
 
   mode: WorldMode = 'attract';
   time = 0;
   seed = 1;
   /** Bumped whenever the road is rebuilt from scratch, so views know to refresh. */
   generation = 0;
+  /** The district the ride started in, and how many districts into the ride the rider is (0.15.0). */
+  start: DistrictId = 'camden';
+  lap = 0;
 
   constructor(events = new EventBus()) {
     this.events = events;
@@ -50,6 +57,8 @@ export class World {
     this.traffic = new TrafficManager(events, this.difficulty);
     this.powerups = new PowerUpManager(events);
     this.pedestrians = new PedestrianManager(events);
+    this.life = new StreetLife(events);
+    this.pedestrians.clearAt = s => this.clearAt(s);
     this.obstacles = new ObstacleManager(this.path, this.difficulty, this.traffic, this.coins, this.powerups);
     this.player = new PlayerController(events, this.obstacles);
     this.score = new ScoreSystem(events);
@@ -69,7 +78,11 @@ export class World {
     });
     events.on('soak', e => {
       const gained = this.score.addSoak(e.count);
-      events.emit('popup', { text: `Soaked ${e.count}!  +${gained}`, tone: 'good' });
+      events.emit('popup', { text: e.kind === 'bankers' ? `Soaked ${e.count} bankers!  +${gained}` : e.kind === 'theatre' ? `Soaked the queue!  +${gained}` : `Soaked ${e.count}!  +${gained}`, tone: 'good' });
+    });
+    events.on('courier', () => {
+      const gained = this.score.addCourier();
+      events.emit('popup', { text: `Beat the courier  +${gained}`, tone: 'good' });
     });
     events.on('powerup', e => events.emit('popup', { text: e.label, tone: 'good' }));
     events.on('powerupEnd', e => {
@@ -78,31 +91,53 @@ export class World {
     });
   }
 
+  /** True where the road is free of obstacles for a few metres either side of `s` (people who cross away from a zebra look for such a place). */
+  private clearAt(s: number): boolean {
+    for (const ob of this.obstacles.active) if (ob.def.response !== 'none' && ob.sEnd > s - 4 && ob.sStart < s + 4) return false;
+    return true;
+  }
+
   /** Bus stops go where the street generator left a kerbside puddle for them, except on a zebra crossing. */
   private placeStops(): void {
     for (const s of this.obstacles.takeStops()) {
-      if (this.path.chunkAt(s).feature === 'zebra' || this.path.chunkAt(s + CFG.busStops.ahead + 2).feature === 'zebra') continue;     // the puddle stays; it is just a puddle there
-      this.pedestrians.addBusStop(s);
+      const here = this.path.chunkAt(s), beyond = this.path.chunkAt(s + CFG.busStops.ahead + 2);
+      if (here.feature === 'zebra' || beyond.feature === 'zebra') continue;     // the puddle stays; it is just a puddle there
+      // nor at a tunnel mouth, nor on a district's set piece (the bridge over the river, Chinatown)
+      if (inTunnel(s, 30) || here.tunnel >= 0 || beyond.tunnel >= 0) continue;
+      if (here.lap > 0 || here.district !== 'camden') { if (setPiece(here.district, here.index % CYCLE_CHUNKS) || setPiece(beyond.district, beyond.index % CYCLE_CHUNKS)) continue; }
+      this.pedestrians.addBusStop(s, undefined, here.district, here.theme);
     }
   }
 
-  /** Start a fresh street. `attract` = the quiet ride shown behind the menu. */
-  reset(seed: number, mode: WorldMode = 'run'): void {
+  /** The district the rider is in. */
+  get district(): DistrictId { return DISTRICT_ORDER[(Math.max(0, DISTRICT_ORDER.indexOf(this.start)) + this.lap) % DISTRICT_ORDER.length]; }
+
+  /**
+   * Start a fresh street. `attract` = the quiet ride shown behind the menu, which stays in one district.
+   * `start` is the district the ride begins in (0.15.0).
+   */
+  reset(seed: number, mode: WorldMode = 'run', start: DistrictId = 'camden'): void {
     this.seed = seed;
     this.mode = mode;
     this.time = 0;
     this.generation++;
-    this.road.reset(seed);
+    this.start = start;
+    this.lap = 0;
+    const single = mode === 'attract';
+    this.road.reset(seed, start, single);
     this.coins.reset();
     this.pedestrians.reset(seed);
     this.pedestrians.enabled = mode === 'run';
-    this.traffic.reset(seed);
+    this.pedestrians.districts = !single;
+    this.life.reset(seed);
+    this.life.enabled = mode === 'run';
+    this.traffic.reset(seed, single ? null : start);
     this.traffic.enabled = mode === 'run';
     this.road.ensure(CFG.spawn.ahead + 2 * CFG.road.chunkLength);
     this.traffic.ensureZones(CFG.spawn.ahead);
     this.powerups.reset(seed);
     this.powerups.enabled = mode === 'run';
-    this.obstacles.reset(seed);
+    this.obstacles.reset(seed, single ? null : start);
     if (mode === 'run') { this.obstacles.generate(CFG.spawn.ahead); this.placeStops(); }
     else this.coins.reset();
     this.player.reset(mode === 'run' ? CFG.speed.start * 0.6 : ATTRACT_SPEED);
@@ -110,6 +145,8 @@ export class World {
     // the title screen: the rider pedals straight down the road with the traffic on his tail
     if (mode === 'attract') this.traffic.addChasers(this.player.s);
     this.score.reset();
+    this.bridgeJumped = false;
+    this.traffic.buses = start === 'soho' && !single ? 0.5 : 0.24;
     if (mode === 'run') this.events.emit('runStart', {});
   }
 
@@ -139,8 +176,11 @@ export class World {
     this.obstacles.trim(p.s - 25);
     this.traffic.update(dt, p.s, this.score.distance);
     this.pedestrians.update(dt, p, this.path, this.traffic.vehicles);
+    this.life.update(dt, p, this.path, this.difficulty.cruiseSpeed(this.score.distance), s => this.clearAt(s));
 
     if (this.mode === 'run') {
+      this.changeDistrict();
+      this.river(dt);
       if (p.alive) this.powerups.update(dt, p.s, p.x);
       this.score.bonus = this.powerups.has('double') ? 2 : 1;
       this.score.update(dt, (p.s - before) * (p.sprinting && p.grounded ? CFG.score.pedalBonus : 1), p.s - before);
@@ -181,6 +221,43 @@ export class World {
       }
     }
   }
+
+  /** Coming out of a tunnel into the next district: say so (the banner, the unlock and the bonus hang on this). */
+  private changeDistrict(): void {
+    const p = this.player;
+    if (!p.alive || p.s < tunnelSpan(this.lap).b - 24) return;
+    this.lap++;
+    // Soho's oncoming traffic is mostly night buses
+    this.traffic.buses = this.district === 'soho' ? 0.5 : 0.24;
+    const gained = this.score.addDistrict();
+    this.events.emit('district', { id: this.district, lap: this.lap, points: gained });
+  }
+
+  /**
+   * The lifting bridge (South Bank). Riding off the raised leaf throws the rider over the gap, so only somebody
+   * who hops early, or drops out of the air on purpose, can come down in it: that is a soaking and a heart, and
+   * the river throws them out again onto the far leaf.
+   */
+  private river(dt: number): void {
+    const p = this.player;
+    const bs = basculeAt(Math.floor(Math.max(0, p.s) / (CYCLE_CHUNKS * CFG.road.chunkLength)), this.start);
+    if (bs < 0) return;
+    const a = bs + BASCULE.leaf, b = a + BASCULE.gap;
+    if (!this.bridgeJumped && p.alive && !p.grounded && p.s > a && p.s < b && p.y > 0.6) {
+      this.bridgeJumped = true;
+      const gained = this.score.addBridgeJump();
+      this.events.emit('bridgeJump', { points: gained });
+      this.events.emit('popup', { text: `Jumped the bridge  +${gained}`, tone: 'good' });
+    }
+    if (p.s > b + 40) this.bridgeJumped = false;
+    if (p.s <= a + 0.3 || p.s >= b - 0.3 || p.y > 0.05 || !p.grounded) return;
+    if (!p.alive) { p.speed = 0; p.y = Math.max(-1.5, p.y - 5 * dt); return; }
+    this.events.emit('splash', { s: p.s, x: p.x });
+    if (!this.powerups.has('rush') && !this.powerups.has('shield')) p.hurt('river');
+    else if (this.powerups.has('shield') && p.invulnerable <= 0) { this.powerups.end('shield'); p.invulnerable = CFG.powerups.rushGrace; this.events.emit('shieldBreak', {}); }
+    if (p.alive) { p.bounce(9.6); this.events.emit('popup', { text: 'In the river!', tone: 'bad' }); }
+  }
+  private bridgeJumped = false;
 
   /** Oncoming drivers lose their temper as the rider gets close. */
   private checkDrivers(): void {

@@ -89,13 +89,42 @@ uncomfortable on a real device, they are the first things to turn down.
   Philip's request. Their temper is shown the comic way: both arms up, a
   stamping jump, a throbbing red temper mark by the head and a shaking bubble.
 
-## What is temporary (brought up to date for 0.14.0)
+## The districts (0.15.0)
+
+Each district has one idea of light, so it is told apart at a glance at
+speed. The numbers are in `src/render/districtLooks.ts`.
+
+| District | Light and colour | Painted so far |
+| --- | --- | --- |
+| Camden | Late afternoon after rain: warm brick, pink and blue sky | Everything (0.14.0) |
+| The City, 8:59 AM | Cold, clear blue morning; glass and steel; double yellow lines; little haze | Building fronts (sheet 27) |
+| South Bank, sunset | Low orange sun, long warm haze, purple shadow; brick, concrete and wharf timber | Building fronts (sheet 28) |
+| Soho, midnight in the rain | Night: dark blue-violet air, neon pink, cyan and yellow, shop lights lying on wet tarmac, red lanterns in Chinatown | Nothing yet |
+
+The tunnel between two districts is unlit tile and concrete with a blue
+line, the same whatever the district, with the light of the next district
+at its far end.
+
+Everything else in the new districts is a stand-in made in code and is
+**temporary**: Soho's fronts, every district's lettering over the road, wall
+tiles, sky and skyline, and the new people and props (banker, living
+statue, lion, drummers, courier, pigeons, crane load, pedicab, coffee cart,
+theatre rope). Requests 22 to 30 in `docs/ART_REQUESTS_PHASE2.md` are the
+sheets that replace the pictures. No real company names or transport
+symbols appear on any front. The names on the painted sheets are made up
+(The City: Hargreave & Pike, Mercer's Bank, Flat White City, The Quill &
+Ledger, Poultry Lane Market, One Cornhill Yard; South Bank: Riverside Hall,
+Bridge Books, Tide Gallery, 99 Flakes, The Salty Pier); nobody has searched
+for clashes with real businesses.
+
+## What is temporary (brought up to date for 0.15.0)
 
 "Blender model" below means built in Blender by script from a ChatGPT art
 sheet (`art/sheets/`), in a chunky toy style with flat colours and no
 textures, and **not yet approved by Philip**. "Placeholder" means made in
-code and temporary. Since 0.14.0 only the sound effects and the logo are still
-temporary; the logo waits for the game's name.
+code and temporary. In Camden only the sound effects and the logo are still
+temporary (the logo waits for the game's name). The three districts added in
+0.15.0 are mostly temporary: see "The districts" above.
 
 | Item | State |
 | --- | --- |
