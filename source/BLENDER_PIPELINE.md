@@ -91,6 +91,8 @@ The `.blend` goes in `assets/blender/` and the `.glb` in `assets/models/`.
 
 ## 4. Plug it into the game
 
+**Pack it first.** The game loads the packed copies in `assets/models/packed/` (about 60% smaller: meshoptimizer geometry compression, unpacked by MeshoptDecoder in `AssetManager.ts`). After Blender writes a model, run `scripts/pack-models.sh assets/models assets/models/packed`. The characters' `.jpg` pictures stay in `assets/models/`.
+
 In `src/render/AssetManager.ts`:
 
 1. Import the file: `import streetKitUrl from '../../assets/models/ldn_kit_street.glb?url';`
