@@ -16,7 +16,7 @@ import type { World } from '../world/World';
 
 // Played from the Trocadero Arcade website (phil526.github.io): the main menu and the pause menu then offer
 // "Back to arcade", which opens the arcade's home page. Hidden on the Claude link and elsewhere (?arcade shows it anywhere).
-const ARCADE = location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+const ARCADE = /^(phil526\.github\.io|(www\.)?trocaderoarcade\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('arcade');
 const goToArcade = () => { setTimeout(() => { location.href = 'https://phil526.github.io/'; }, 200); };
 
 export interface UICallbacks {
